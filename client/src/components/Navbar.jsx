@@ -1,0 +1,159 @@
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Menu, X, LogOut } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import ConfirmModal from './ConfirmModal';
+
+export default function Navbar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const linkClass = ({ isActive }) =>
+    `px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+      isActive ? 'text-crimson-800 bg-crimson-800/8 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+    }`;
+
+  const mobileLinkClass = ({ isActive }) =>
+    `block w-full px-3 py-2 rounded-lg text-sm font-medium transition ${
+      isActive ? 'text-crimson-800 bg-crimson-800/8 font-semibold' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+    }`;
+
+  function handleLogout() {
+    logout();
+    navigate('/');
+    setOpen(false);
+  }
+
+  const initials = user?.full_name
+    ? user.full_name
+        .split(' ')
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'WP';
+
+  return (
+    <header className="bg-white/95 backdrop-blur-md text-slate-900 border-b border-slate-200 sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img
+              src="/wmsu-logo.jpg"
+              alt="WMSU Logo"
+              className="w-9 h-9 rounded-full object-cover shadow-xs"
+            />
+            <div className="leading-tight">
+              <div className="font-extrabold text-sm tracking-tight text-slate-900">WMSU PALARO</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                University Intramurals
+              </div>
+            </div>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-1">
+            <NavLink to="/news" className={linkClass}>News</NavLink>
+            <NavLink to="/brackets" className={linkClass}>Events</NavLink>
+            <NavLink to="/schedules" className={linkClass}>Schedule</NavLink>
+            <NavLink to="/medal-tally" className={linkClass}>Medal Tally</NavLink>
+            <NavLink to="/teams" className={linkClass}>Teams</NavLink>
+            {user && <NavLink to="/tryouts" className={linkClass}>Tryouts</NavLink>}
+            {user && <NavLink to="/my-teams" className={linkClass}>My Teams</NavLink>}
+            {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
+              <NavLink to="/admin" className={linkClass}>Admin</NavLink>
+            )}
+          </nav>
+
+          <div className="hidden md:flex items-center gap-3">
+            {user ? (
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-crimson-800 text-white text-xs font-bold flex items-center justify-center">
+                    {initials}
+                  </span>
+                  <div className="leading-tight">
+                    <div className="text-xs font-semibold text-slate-900">{user.full_name}</div>
+                    <div className="text-[11px] text-slate-500 uppercase">
+                      {user.college_code || user.role.replace('_', ' ')}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowLogoutConfirm(true)}
+                  className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+                  title="Log out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link to="/login" className="px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900">
+                  Sign in
+                </Link>
+                <Link
+                  to="/register"
+                  className="px-4 py-1.5 text-sm font-semibold rounded-full bg-crimson-800 text-white hover:bg-crimson-700 transition"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={() => setOpen((v) => !v)}
+            className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+            aria-label="Toggle menu"
+          >
+            {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="md:hidden border-t border-slate-200 px-4 py-3 space-y-1 bg-white">
+          <NavLink to="/" end className={mobileLinkClass} onClick={() => setOpen(false)}>Overview</NavLink>
+          <NavLink to="/news" className={mobileLinkClass} onClick={() => setOpen(false)}>News</NavLink>
+          <NavLink to="/brackets" className={mobileLinkClass} onClick={() => setOpen(false)}>Events</NavLink>
+          <NavLink to="/schedules" className={mobileLinkClass} onClick={() => setOpen(false)}>Schedule</NavLink>
+          <NavLink to="/medal-tally" className={mobileLinkClass} onClick={() => setOpen(false)}>Medal Tally</NavLink>
+          <NavLink to="/teams" className={mobileLinkClass} onClick={() => setOpen(false)}>Teams</NavLink>
+          {user && <NavLink to="/tryouts" className={mobileLinkClass} onClick={() => setOpen(false)}>Tryouts</NavLink>}
+          {user && <NavLink to="/my-teams" className={mobileLinkClass} onClick={() => setOpen(false)}>My Teams</NavLink>}
+          {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
+            <NavLink to="/admin" className={mobileLinkClass} onClick={() => setOpen(false)}>Admin Dashboard</NavLink>
+          )}
+          <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+            {user ? (
+              <>
+                <span className="text-sm text-slate-700">{user.full_name} ({user.role})</span>
+                <button onClick={() => setShowLogoutConfirm(true)} className="text-sm text-crimson-800 font-semibold">Log out</button>
+              </>
+            ) : (
+              <div className="flex gap-2">
+                <Link to="/login" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg">Sign in</Link>
+                <Link to="/register" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm bg-crimson-800 text-white rounded-lg font-semibold">Register</Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={showLogoutConfirm}
+        title="Log out"
+        message="Are you sure you want to log out?"
+        confirmLabel="Log out"
+        variant="primary"
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          handleLogout();
+        }}
+        onCancel={() => setShowLogoutConfirm(false)}
+      />
+    </header>
+  );
+}

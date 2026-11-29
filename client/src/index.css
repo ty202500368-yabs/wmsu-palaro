@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@theme {
+  --color-crimson-700: #9e1b32;
+  --color-crimson-800: #800020;
+  --color-crimson-900: #5c0017;
+}
