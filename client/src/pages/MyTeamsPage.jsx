@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
+import { EmptyState } from '../components/LoadingState';
 
 export default function MyTeamsPage() {
   const { user } = useAuth();
@@ -78,27 +80,31 @@ export default function MyTeamsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">My Teams & Roster Management</h1>
-        <p className="text-sm text-slate-500">Register a team for your college and manage your official player roster.</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Team Captain Portal"
+        title="My Teams & Roster Management"
+        description="Register a contingent entry for your college and manage your official player roster."
+      />
 
-      {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
-      {message && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{message}</div>}
+      {error && <div role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
+      {message && <div role="status" className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{message}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <form onSubmit={handleCreateTeam} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 h-fit">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
+        <form onSubmit={handleCreateTeam} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4 h-fit">
+          <h2 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
             <Plus className="w-4 h-4 text-crimson-800" /> Register New Team
           </h2>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Sport / Event</label>
+            <label htmlFor="team-sport" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Sport / Event
+            </label>
             <select
+              id="team-sport"
               required
               value={sportId}
               onChange={(e) => setSportId(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
             >
               {sports.map((s) => (
                 <option key={s.id} value={s.id} disabled={s.registration_open === false}>
@@ -108,49 +114,64 @@ export default function MyTeamsPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Team Name</label>
+            <label htmlFor="team-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Team Name
+            </label>
             <input
+              id="team-name"
               required
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
               placeholder="e.g. CCS Falcons A"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
             />
           </div>
           <button
             type="submit"
-            className="w-full py-2.5 rounded-lg bg-crimson-800 text-white text-sm font-semibold hover:bg-crimson-700"
+            className="w-full py-2.5 rounded-lg bg-crimson-800 text-white text-sm font-semibold hover:bg-crimson-700 transition"
           >
             Submit Registration
           </button>
         </form>
 
         <div className="lg:col-span-2 space-y-4">
-          <h2 className="font-bold text-slate-900">Your Registered Teams</h2>
+          <h2 className="font-serif text-lg font-bold text-slate-900">Your Registered Teams</h2>
           {teams.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
-              You haven&apos;t registered any teams yet.
-            </div>
+            <EmptyState
+              icon={Users}
+              title="No teams registered yet"
+              description="Use the form on the left to register your college team for an open event."
+            />
           ) : (
             <div className="grid sm:grid-cols-2 gap-4">
               {teams.map((t) => (
                 <div
                   key={t.id}
-                  className={`bg-white rounded-xl border p-4 space-y-3 cursor-pointer transition ${
-                    selectedTeam?.id === t.id ? 'border-crimson-700 ring-2 ring-crimson-700/20' : 'border-slate-200'
-                  }`}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => selectRoster(t)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectRoster(t);
+                    }
+                  }}
+                  className={`bg-white rounded-xl border p-4 space-y-3 cursor-pointer transition ${
+                    selectedTeam?.id === t.id
+                      ? 'border-crimson-800 ring-2 ring-crimson-800/15'
+                      : 'border-stone-200 hover:border-crimson-800/40'
+                  }`}
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-slate-900">{t.name}</h3>
+                      <h3 className="font-serif font-bold text-slate-900 text-base">{t.name}</h3>
                       <p className="text-xs text-slate-500">{t.sport_name} · {t.college_code}</p>
                     </div>
                     <StatusBadge status={t.status} />
                   </div>
-                  <div className="text-xs text-slate-600 flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" /> {t.member_count} / {t.max_players} Players
+                  <div className="text-xs text-slate-600 flex items-center justify-between pt-2.5 border-t border-stone-100">
+                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                      <Users className="w-3.5 h-3.5 text-slate-400" /> {t.member_count} / {t.max_players} Players
                     </span>
                     <span className="text-crimson-800 font-semibold">Manage Roster →</span>
                   </div>
@@ -160,16 +181,16 @@ export default function MyTeamsPage() {
           )}
 
           {selectedTeam && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+            <div className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-slate-900">Roster: {selectedTeam.name}</h3>
-                  <p className="text-xs text-slate-500">
+                  <h3 className="font-serif font-bold text-slate-900 text-lg">Roster: {selectedTeam.name}</h3>
+                  <p className="text-xs text-slate-500 font-mono tabular-nums">
                     {members.length} / {selectedTeam.max_players} players (min {selectedTeam.min_players} required for approval)
                   </p>
                 </div>
                 {(selectedTeam.status === 'approved' || selectedTeam.sport_status !== 'upcoming') && (
-                  <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
+                  <span className="px-2.5 py-1 rounded-md bg-stone-100 text-slate-700 text-xs font-semibold border border-stone-200">
                     Roster Locked
                   </span>
                 )}
@@ -179,44 +200,53 @@ export default function MyTeamsPage() {
                 <form onSubmit={handleAddMember} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
                   <input
                     required
+                    aria-label="Player name"
                     value={player.player_name}
                     onChange={(e) => setPlayer({ ...player, player_name: e.target.value })}
                     placeholder="Player Name"
-                    className="sm:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300"
+                    className="sm:col-span-2 px-3 py-2 text-sm rounded-lg border border-stone-300"
                   />
                   <input
+                    aria-label="Student ID"
                     value={player.student_id}
                     onChange={(e) => setPlayer({ ...player, student_id: e.target.value })}
                     placeholder="Student ID"
-                    className="px-3 py-2 text-sm rounded-lg border border-slate-300"
+                    className="px-3 py-2 text-sm rounded-lg border border-stone-300"
                   />
                   <input
+                    aria-label="Jersey number"
                     value={player.jersey_number}
                     onChange={(e) => setPlayer({ ...player, jersey_number: e.target.value })}
                     placeholder="# Jersey"
-                    className="px-3 py-2 text-sm rounded-lg border border-slate-300"
+                    className="px-3 py-2 text-sm rounded-lg border border-stone-300"
                   />
                   <button
                     type="submit"
-                    className="px-3 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+                    className="px-3 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
                   >
                     Add
                   </button>
                 </form>
               )}
 
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-stone-100">
                 {members.map((m) => (
-                  <li key={m.id} className="py-2 flex items-center justify-between text-sm">
+                  <li key={m.id} className="py-2.5 flex items-center justify-between text-sm">
                     <div>
-                      <span className="font-medium">{m.player_name}</span>
-                      {m.student_id && <span className="text-xs text-slate-500 ml-2">{m.student_id}</span>}
-                      {m.jersey_number && <span className="text-xs bg-slate-100 px-2 py-0.5 rounded ml-2">#{m.jersey_number}</span>}
+                      <span className="font-medium text-slate-900">{m.player_name}</span>
+                      {m.student_id && <span className="font-mono text-xs text-slate-500 ml-2">{m.student_id}</span>}
+                      {m.jersey_number && (
+                        <span className="font-mono text-xs bg-stone-100 border border-stone-200 px-2 py-0.5 rounded ml-2">
+                          #{m.jersey_number}
+                        </span>
+                      )}
                     </div>
                     {selectedTeam.status !== 'approved' && selectedTeam.sport_status === 'upcoming' && (
                       <button
+                        type="button"
                         onClick={() => setMemberToRemove(m)}
                         className="text-rose-600 hover:text-rose-800 p-1"
+                        aria-label={`Remove ${m.player_name}`}
                         title="Remove player"
                       >
                         <Trash2 className="w-4 h-4" />

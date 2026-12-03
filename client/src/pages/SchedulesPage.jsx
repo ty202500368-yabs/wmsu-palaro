@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Search, MapPin, Clock } from 'lucide-react';
+import { Calendar, Clock, MapPin, RotateCcw, Search } from 'lucide-react';
 import { api } from '../api/client';
+import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
+import { EmptyState, SkeletonGrid } from '../components/LoadingState';
+
+const STATUS_FILTERS = [
+  { value: '', label: 'All Fixtures' },
+  { value: 'ongoing', label: 'Ongoing' },
+  { value: 'scheduled', label: 'Scheduled' },
+  { value: 'completed', label: 'Completed' },
+];
 
 export default function SchedulesPage() {
   const [matches, setMatches] = useState([]);
@@ -37,112 +46,167 @@ export default function SchedulesPage() {
       .finally(() => setLoading(false));
   }, [filters]);
 
+  const hasActiveFilters = Boolean(
+    filters.sport_id || filters.status || filters.college_id || filters.venue_id || filters.q
+  );
+
+  function resetFilters() {
+    setFilters({ sport_id: '', status: '', college_id: '', venue_id: '', q: '' });
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Match Schedules & Results</h1>
-        <p className="text-sm text-slate-500">Filter by sport, college, match status, or search by team/venue.</p>
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          <input
-            value={filters.q}
-            onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-            placeholder="Search team or venue..."
-            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-crimson-700"
-          />
+      <PageHeader
+        eyebrow="Matchday Fixtures"
+        title="Match Schedules & Results"
+        description="Filter by sport, college contingent, court venue, or live match status."
+        actions={
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by match status">
+            {STATUS_FILTERS.map((item) => (
+              <button
+                key={item.value || 'all'}
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, status: item.value }))}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  filters.status === item.value
+                    ? 'bg-crimson-800 text-white border-crimson-800'
+                    : 'bg-white text-slate-600 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+            <input
+              aria-label="Search team or venue"
+              value={filters.q}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+              placeholder="Search team or venue..."
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+            />
+          </div>
+          <select
+            aria-label="Filter by sport"
+            value={filters.sport_id}
+            onChange={(e) => setFilters({ ...filters, sport_id: e.target.value })}
+            className="px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+          >
+            <option value="">All Sports</option>
+            {sports.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by college"
+            value={filters.college_id}
+            onChange={(e) => setFilters({ ...filters, college_id: e.target.value })}
+            className="px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+          >
+            <option value="">All Colleges</option>
+            {colleges.map((c) => (
+              <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
+            ))}
+          </select>
+          <div className="flex gap-2">
+            <select
+              aria-label="Filter by venue"
+              value={filters.venue_id}
+              onChange={(e) => setFilters({ ...filters, venue_id: e.target.value })}
+              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+            >
+              <option value="">All Venues &amp; Courts</option>
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}{v.court_name ? ` · ${v.court_name}` : ''}
+                </option>
+              ))}
+            </select>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                title="Clear filters"
+                aria-label="Clear filters"
+                className="px-2.5 py-2 rounded-lg border border-stone-300 text-slate-600 hover:bg-stone-100 transition shrink-0"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
-        <select
-          value={filters.sport_id}
-          onChange={(e) => setFilters({ ...filters, sport_id: e.target.value })}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-        >
-          <option value="">All Sports</option>
-          {sports.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
-        <select
-          value={filters.college_id}
-          onChange={(e) => setFilters({ ...filters, college_id: e.target.value })}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-        >
-          <option value="">All Colleges</option>
-          {colleges.map((c) => (
-            <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
-          ))}
-        </select>
-        <select
-          value={filters.venue_id}
-          onChange={(e) => setFilters({ ...filters, venue_id: e.target.value })}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-        >
-          <option value="">All Venues & Courts</option>
-          {venues.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}{v.court_name ? ` · ${v.court_name}` : ''}
-            </option>
-          ))}
-        </select>
-        <select
-          value={filters.status}
-          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-          className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-        >
-          <option value="">All Statuses</option>
-          <option value="scheduled">Scheduled</option>
-          <option value="ongoing">Ongoing</option>
-          <option value="completed">Completed</option>
-        </select>
-      </div>
+      </PageHeader>
 
       {loading ? (
-        <div className="text-center py-12 text-slate-500">Loading matches...</div>
+        <SkeletonGrid count={4} columns="grid-cols-1 md:grid-cols-2" />
       ) : matches.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500">
-          No matches found matching your filters.
-        </div>
+        <EmptyState
+          icon={Calendar}
+          title="No matches found"
+          description="No fixtures match your current filters. Try clearing filters or selecting another sport."
+          action={
+            hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-4 py-2 rounded-lg bg-crimson-800 text-white text-xs font-semibold hover:bg-crimson-700 transition"
+              >
+                Reset Filters
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {matches.map((m) => (
-            <div key={m.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-crimson-800">
-                  {m.sport_name} · Round {m.round} (#{m.match_number})
+            <article key={m.id} className="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="font-semibold text-crimson-800 uppercase tracking-wider truncate">
+                  {m.sport_name} · Round {m.round}{' '}
+                  <span className="font-mono text-slate-400">#{m.match_number}</span>
                 </span>
                 <StatusBadge status={m.status} />
               </div>
 
-              <div className="flex items-center justify-between gap-2 sm:gap-4 py-2">
+              <div className="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg bg-stone-50/80 border border-stone-100">
                 <div className="flex-1 min-w-0 text-right">
-                  <div className={`font-bold text-sm sm:text-base truncate ${m.winner_id === m.team_a_id ? 'text-emerald-700' : 'text-slate-900'}`}>
+                  <div className={`font-semibold text-sm sm:text-base truncate ${m.winner_id && m.winner_id === m.team_a_id ? 'text-emerald-800 font-bold' : 'text-slate-900'}`}>
                     {m.team_a_name || 'TBD'}
                   </div>
                   <div className="text-xs text-slate-500 truncate">{m.team_a_college || '—'}</div>
                 </div>
-                <div className="px-3 sm:px-4 py-1.5 rounded-lg bg-slate-100 font-mono font-bold text-base sm:text-lg text-slate-900 shrink-0">
-                  {m.score_a} : {m.score_b}
+                <div className="px-3 py-1.5 rounded-lg bg-white border border-stone-200 font-mono tabular-nums font-bold text-base sm:text-lg text-slate-900 shrink-0">
+                  {m.score_a ?? 0} : {m.score_b ?? 0}
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <div className={`font-bold text-sm sm:text-base truncate ${m.winner_id === m.team_b_id ? 'text-emerald-700' : 'text-slate-900'}`}>
+                  <div className={`font-semibold text-sm sm:text-base truncate ${m.winner_id && m.winner_id === m.team_b_id ? 'text-emerald-800 font-bold' : 'text-slate-900'}`}>
                     {m.team_b_name || 'TBD'}
                   </div>
                   <div className="text-xs text-slate-500 truncate">{m.team_b_college || '—'}</div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5" /> {m.venue || 'Venue TBA'}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" /> {m.venue || 'Venue TBA'}
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  {m.scheduled_at ? new Date(m.scheduled_at).toLocaleString() : 'Schedule TBA'}
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                  {m.scheduled_at
+                    ? new Date(m.scheduled_at).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })
+                    : 'Schedule TBA'}
                 </span>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

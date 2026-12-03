@@ -13,12 +13,12 @@ INSERT INTO colleges (code, name, moniker) VALUES
   ('CArch', 'College of Architecture', 'Titans'),
   ('CMed', 'College of Medicine', NULL),
   ('CSWCD', 'College of Social Work and Community Development', 'Catalyst'),
-  ('CAIS', 'College of Asian and Islamic Studies', NULL),
+  ('CAIS', 'College of Asian and Islamic Studies', 'Knights'),
   ('CFES', 'College of Forestry and Environmental Studies', 'Trekkers'),
   ('CAgri', 'College of Agriculture', 'Carabao'),
   ('CLaw', 'College of Law', 'Wolves'),
   ('CPADS', 'College of Public Administration and Development Studies', 'Sentinels'),
-  ('ESU', 'External Studies Unit', NULL)
+  ('ESU', 'External Studies Unit', 'Tamaraw')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, moniker = EXCLUDED.moniker;
 
 INSERT INTO sports (name, category, format, min_players, max_players, status)

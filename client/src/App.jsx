@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -15,21 +16,27 @@ import MedalTallyPage from './pages/MedalTallyPage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-center text-slate-500">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-16 text-center text-sm text-slate-500" role="status" aria-busy="true">
+        Verifying session...
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
 
 function PageContainer({ children }) {
-  return <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>;
+  return <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">{children}</div>;
 }
 
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-[#faf8f6]">
+        <div className="min-h-screen flex flex-col bg-[#f8f6f2] text-slate-900">
           <Navbar />
           <main className="flex-1">
             <Routes>
@@ -67,6 +74,7 @@ export default function App() {
               />
             </Routes>
           </main>
+          <Footer />
         </div>
       </BrowserRouter>
     </AuthProvider>

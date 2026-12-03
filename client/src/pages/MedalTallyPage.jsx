@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Award, Medal, Search, Trophy } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Award, Medal, Search } from 'lucide-react';
 import { api } from '../api/client';
+import PageHeader from '../components/PageHeader';
+import { EmptyState, SkeletonGrid } from '../components/LoadingState';
 
 export default function MedalTallyPage() {
   const [colleges, setColleges] = useState([]);
@@ -33,110 +36,117 @@ export default function MedalTallyPage() {
   });
 
   const medalBadge = (type) => {
-    if (type === 'gold') return 'bg-amber-100 text-amber-800 border-amber-300';
-    if (type === 'silver') return 'bg-slate-200 text-slate-800 border-slate-300';
-    return 'bg-orange-100 text-orange-800 border-orange-300';
+    if (type === 'gold') return 'bg-amber-50 text-amber-800 border-amber-300';
+    if (type === 'silver') return 'bg-stone-100 text-slate-700 border-stone-300';
+    return 'bg-orange-50 text-orange-800 border-orange-300';
   };
 
   return (
     <div className="space-y-8">
-      <div className="bg-gradient-to-r from-crimson-900 via-crimson-800 to-crimson-700 text-white rounded-2xl p-6 sm:p-8 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
-            <Trophy className="w-4 h-4" /> Official Palaro Standings
+      <PageHeader
+        eyebrow="Official Palaro Standings"
+        title="WMSU Palaro Medal Tally"
+        description="Live Gold, Silver, and Bronze medal counts across all 17 Colleges and the External Studies Unit."
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+            <input
+              aria-label="Search college or moniker"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search college or moniker..."
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+            />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">WMSU Palaro Medal Tally</h1>
-          <p className="text-sm text-white/80">
-            Live Gold, Silver, and Bronze medal counts across all 17 Colleges and the External Studies Unit.
-          </p>
-        </div>
-        <div className="relative sm:w-64">
-          <Search className="w-4 h-4 text-white/60 absolute left-3 top-3" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search college or moniker..."
-            className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-white/15 border border-white/25 text-white placeholder:text-white/60 focus:outline-none focus:bg-white/20"
-          />
-        </div>
-      </div>
+        }
+      />
 
       {loading ? (
-        <div className="text-center py-12 text-slate-500">Loading medal tally...</div>
+        <SkeletonGrid count={3} columns="grid-cols-1 md:grid-cols-3" />
       ) : (
         <>
           {/* Top 3 Leading Colleges Podium */}
           {topThree.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {topThree.map((c, idx) => {
-                const styles =
+                const topAccent =
                   idx === 0
-                    ? 'border-amber-400 bg-gradient-to-b from-amber-50/80 to-white'
+                    ? 'border-t-4 border-t-amber-500'
                     : idx === 1
-                      ? 'border-slate-300 bg-gradient-to-b from-slate-50 to-white'
-                      : 'border-orange-300 bg-gradient-to-b from-orange-50/70 to-white';
+                      ? 'border-t-4 border-t-slate-400'
+                      : 'border-t-4 border-t-orange-500';
                 const rankLabel = idx === 0 ? '1st Place · Leading' : idx === 1 ? '2nd Place' : '3rd Place';
                 return (
-                  <div key={c.id} className={`rounded-2xl border-2 p-5 shadow-xs space-y-3 ${styles}`}>
+                  <Link
+                    key={c.id}
+                    to={`/teams?college_id=${c.id}`}
+                    className={`bg-white rounded-xl border border-stone-200 p-5 space-y-3 hover:border-crimson-800/40 transition ${topAccent}`}
+                  >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-crimson-800">{rankLabel}</span>
-                      <Award className={`w-5 h-5 ${idx === 0 ? 'text-amber-500' : idx === 1 ? 'text-slate-400' : 'text-orange-500'}`} />
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-crimson-800">
+                        {rankLabel}
+                      </span>
+                      <Award
+                        className={`w-5 h-5 ${
+                          idx === 0 ? 'text-amber-500' : idx === 1 ? 'text-slate-400' : 'text-orange-500'
+                        }`}
+                      />
                     </div>
                     <div>
-                      <div className="text-xl font-black text-slate-900">
+                      <div className="font-serif text-xl font-bold text-slate-900">
                         {c.code}{c.moniker ? ` ${c.moniker}` : ''}
                       </div>
-                      <div className="text-xs text-slate-500 truncate">{c.name}</div>
+                      <div className="text-xs text-slate-500 truncate mt-0.5">{c.name}</div>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 text-center">
-                      <div className="bg-amber-100/70 rounded-xl py-2">
-                        <div className="text-lg font-black text-amber-800">{c.gold_count}</div>
-                        <div className="text-[10px] font-bold uppercase text-amber-700">Gold</div>
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-stone-100 text-center font-mono tabular-nums">
+                      <div className="bg-amber-50 border border-amber-200/70 rounded-lg py-2">
+                        <div className="text-lg font-bold text-amber-800">{c.gold_count}</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-amber-700">Gold</div>
                       </div>
-                      <div className="bg-slate-200/70 rounded-xl py-2">
-                        <div className="text-lg font-black text-slate-800">{c.silver_count}</div>
-                        <div className="text-[10px] font-bold uppercase text-slate-600">Silver</div>
+                      <div className="bg-stone-100 border border-stone-200 rounded-lg py-2">
+                        <div className="text-lg font-bold text-slate-800">{c.silver_count}</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-600">Silver</div>
                       </div>
-                      <div className="bg-orange-100/70 rounded-xl py-2">
-                        <div className="text-lg font-black text-orange-800">{c.bronze_count}</div>
-                        <div className="text-[10px] font-bold uppercase text-orange-700">Bronze</div>
+                      <div className="bg-orange-50 border border-orange-200/70 rounded-lg py-2">
+                        <div className="text-lg font-bold text-orange-800">{c.bronze_count}</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-orange-700">Bronze</div>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
           )}
 
           {/* Full Medal Tally Table */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
+          <div className="bg-white rounded-xl border border-stone-200 overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-900 text-white text-xs uppercase">
+              <thead className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3">Rank</th>
+                  <th className="px-4 py-3 w-14">Rank</th>
                   <th className="px-4 py-3">College / Contingent</th>
                   <th className="px-4 py-3 text-center text-amber-300">Gold</th>
                   <th className="px-4 py-3 text-center text-slate-300">Silver</th>
                   <th className="px-4 py-3 text-center text-orange-300">Bronze</th>
-                  <th className="px-4 py-3 text-center">Total Medals</th>
-                  <th className="px-4 py-3 text-center">Match Wins</th>
+                  <th className="px-4 py-3 text-center">Total</th>
+                  <th className="px-4 py-3 text-center">Wins</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-stone-100">
                 {filteredColleges.map((c, idx) => (
-                  <tr key={c.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-bold text-slate-500">{idx + 1}</td>
+                  <tr key={c.id} className="hover:bg-stone-50/70 transition-colors">
+                    <td className="px-4 py-3 font-mono tabular-nums font-bold text-slate-500">{idx + 1}</td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">
+                      <Link to={`/teams?college_id=${c.id}`} className="font-semibold text-slate-900 hover:text-crimson-800 transition">
                         {c.code}{c.moniker ? ` ${c.moniker}` : ''}
-                      </div>
+                      </Link>
                       <div className="text-xs text-slate-500">{c.name}</div>
                     </td>
-                    <td className="px-4 py-3 text-center font-extrabold text-amber-600">{c.gold_count}</td>
-                    <td className="px-4 py-3 text-center font-extrabold text-slate-600">{c.silver_count}</td>
-                    <td className="px-4 py-3 text-center font-extrabold text-orange-700">{c.bronze_count}</td>
-                    <td className="px-4 py-3 text-center font-black text-crimson-800">{c.total_medals}</td>
-                    <td className="px-4 py-3 text-center text-slate-600 font-medium">{c.total_wins}</td>
+                    <td className="px-4 py-3 text-center font-mono tabular-nums font-bold text-amber-700">{c.gold_count}</td>
+                    <td className="px-4 py-3 text-center font-mono tabular-nums font-bold text-slate-600">{c.silver_count}</td>
+                    <td className="px-4 py-3 text-center font-mono tabular-nums font-bold text-orange-700">{c.bronze_count}</td>
+                    <td className="px-4 py-3 text-center font-mono tabular-nums font-bold text-crimson-800">{c.total_medals}</td>
+                    <td className="px-4 py-3 text-center font-mono tabular-nums text-slate-600 font-medium">{c.total_wins}</td>
                   </tr>
                 ))}
               </tbody>
@@ -144,26 +154,28 @@ export default function MedalTallyPage() {
           </div>
 
           {/* Medal Breakdown by Sport */}
-          <div className="space-y-3">
-            <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+          <div className="space-y-4">
+            <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
               <Medal className="w-5 h-5 text-crimson-800" /> Awarded Medals by Sport
             </h2>
             {medals.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-                No medals awarded yet.
-              </div>
+              <EmptyState
+                icon={Medal}
+                title="No medals awarded yet"
+                description="Official event medal awards will appear here as championship finals conclude."
+              />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {medals.map((m) => (
-                  <div key={m.id} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-bold uppercase text-crimson-800">{m.sport_name}</div>
-                      <div className="font-bold text-slate-900">
+                  <div key={m.id} className="bg-white rounded-xl border border-stone-200 p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-crimson-800">{m.sport_name}</div>
+                      <div className="font-semibold text-slate-900 truncate">
                         {m.college_code}{m.college_moniker ? ` ${m.college_moniker}` : ''}
                       </div>
-                      {m.notes && <div className="text-xs text-slate-500">{m.notes}</div>}
+                      {m.notes && <div className="text-xs text-slate-500 truncate">{m.notes}</div>}
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase border ${medalBadge(m.medal)}`}>
+                    <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase border shrink-0 ${medalBadge(m.medal)}`}>
                       {m.medal}
                     </span>
                   </div>

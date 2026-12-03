@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import TryoutAdminSection from '../components/TryoutAdminSection';
+import PageHeader from '../components/PageHeader';
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -416,43 +417,42 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          {isSuperAdmin ? 'Super Admin Dashboard' : 'College Department Dashboard'}
-        </h1>
-        <p className="text-sm text-slate-500">
-          {isSuperAdmin
+      <PageHeader
+        eyebrow="Administration"
+        title={isSuperAdmin ? 'Super Admin Dashboard' : 'College Department Dashboard'}
+        description={
+          isSuperAdmin
             ? 'Manage accounts, sports, team approvals, brackets, schedules, and live results.'
-            : 'Approve student registrations and team entries for your college department.'}
-        </p>
-      </div>
+            : 'Approve student registrations, verify CORs, and manage tryouts and team entries for your college.'
+        }
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-700"><UserCheck className="w-6 h-6" /></div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4">
+          <div className="p-3 rounded-lg bg-emerald-50 text-emerald-700"><UserCheck className="w-6 h-6" /></div>
           <div>
-            <div className="text-2xl font-bold">{pendingUsersCount}</div>
+            <div className="font-mono tabular-nums text-2xl font-bold">{pendingUsersCount}</div>
             <div className="text-xs text-slate-500">Pending Accounts</div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-crimson-800/10 text-crimson-800"><Trophy className="w-6 h-6" /></div>
+        <div className="bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4">
+          <div className="p-3 rounded-lg bg-crimson-50 text-crimson-800"><Trophy className="w-6 h-6" /></div>
           <div>
-            <div className="text-2xl font-bold">{sports.length}</div>
+            <div className="font-mono tabular-nums text-2xl font-bold">{sports.length}</div>
             <div className="text-xs text-slate-500">Total Sports / Events</div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-amber-500/10 text-amber-700"><Users className="w-6 h-6" /></div>
+        <div className="bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4">
+          <div className="p-3 rounded-lg bg-amber-50 text-amber-700"><Users className="w-6 h-6" /></div>
           <div>
-            <div className="text-2xl font-bold">{teams.filter((t) => t.status === 'pending').length}</div>
+            <div className="font-mono tabular-nums text-2xl font-bold">{teams.filter((t) => t.status === 'pending').length}</div>
             <div className="text-xs text-slate-500">Pending Teams</div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-sky-500/10 text-sky-700"><Calendar className="w-6 h-6" /></div>
+        <div className="bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4">
+          <div className="p-3 rounded-lg bg-sky-50 text-sky-700"><Calendar className="w-6 h-6" /></div>
           <div>
-            <div className="text-2xl font-bold">{matches.length}</div>
+            <div className="font-mono tabular-nums text-2xl font-bold">{matches.length}</div>
             <div className="text-xs text-slate-500">Total Matches</div>
           </div>
         </div>

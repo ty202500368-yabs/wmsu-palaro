@@ -11,13 +11,15 @@ export default function Navbar() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const linkClass = ({ isActive }) =>
-    `px-3 py-1.5 rounded-lg text-sm font-medium transition ${
-      isActive ? 'text-crimson-800 bg-crimson-800/8 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+    `px-2.5 py-2 text-sm font-medium border-b-2 transition whitespace-nowrap ${
+      isActive
+        ? 'border-crimson-800 text-crimson-800 font-semibold'
+        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-stone-300'
     }`;
 
   const mobileLinkClass = ({ isActive }) =>
     `block w-full px-3 py-2 rounded-lg text-sm font-medium transition ${
-      isActive ? 'text-crimson-800 bg-crimson-800/8 font-semibold' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+      isActive ? 'text-crimson-800 bg-crimson-50 font-semibold' : 'text-slate-700 hover:text-slate-900 hover:bg-stone-100'
     }`;
 
   function handleLogout() {
@@ -36,24 +38,24 @@ export default function Navbar() {
     : 'WP';
 
   return (
-    <header className="bg-white/95 backdrop-blur-md text-slate-900 border-b border-slate-200 sticky top-0 z-40">
+    <header className="bg-white/95 backdrop-blur-md text-slate-900 border-t-2 border-t-crimson-800 border-b border-stone-200 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <Link to="/" className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between h-16 gap-4">
+          <Link to="/" className="flex items-center gap-3 shrink-0">
             <img
               src="/wmsu-logo.jpg"
               alt="WMSU Logo"
-              className="w-9 h-9 rounded-full object-cover shadow-xs"
+              className="w-9 h-9 rounded-full object-cover border border-stone-200"
             />
             <div className="leading-tight">
-              <div className="font-extrabold text-sm tracking-tight text-slate-900">WMSU PALARO</div>
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+              <div className="font-serif font-bold text-base tracking-tight text-slate-900">WMSU Palaro</div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                 University Intramurals
               </div>
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1">
             <NavLink to="/news" className={linkClass}>News</NavLink>
             <NavLink to="/brackets" className={linkClass}>Events</NavLink>
             <NavLink to="/schedules" className={linkClass}>Schedule</NavLink>
@@ -66,36 +68,40 @@ export default function Navbar() {
             )}
           </nav>
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
             {user ? (
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 pl-3 border-l border-stone-200">
                   <span className="w-8 h-8 rounded-full bg-crimson-800 text-white text-xs font-bold flex items-center justify-center">
                     {initials}
                   </span>
                   <div className="leading-tight">
                     <div className="text-xs font-semibold text-slate-900">{user.full_name}</div>
-                    <div className="text-[11px] text-slate-500 uppercase">
+                    <div className="text-[11px] text-slate-500 font-medium">
                       {user.college_code || user.role.replace('_', ' ')}
                     </div>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowLogoutConfirm(true)}
-                  className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+                  className="p-2 rounded-lg text-slate-500 hover:text-crimson-800 hover:bg-stone-100 transition"
                   title="Log out"
+                  aria-label="Log out"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link to="/login" className="px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900">
+                <Link
+                  to="/login"
+                  className="px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 rounded-lg hover:bg-stone-100 transition"
+                >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-1.5 text-sm font-semibold rounded-full bg-crimson-800 text-white hover:bg-crimson-700 transition"
+                  className="px-4 py-1.5 text-sm font-semibold rounded-lg bg-crimson-800 text-white hover:bg-crimson-700 transition"
                 >
                   Register
                 </Link>
@@ -105,8 +111,9 @@ export default function Navbar() {
 
           <button
             onClick={() => setOpen((v) => !v)}
-            className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
-            aria-label="Toggle menu"
+            className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-stone-100"
+            aria-label="Toggle navigation menu"
+            aria-expanded={open}
           >
             {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -114,7 +121,7 @@ export default function Navbar() {
       </div>
 
       {open && (
-        <div className="md:hidden border-t border-slate-200 px-4 py-3 space-y-1 bg-white">
+        <div className="lg:hidden border-t border-stone-200 px-4 py-3 space-y-1 bg-white">
           <NavLink to="/" end className={mobileLinkClass} onClick={() => setOpen(false)}>Overview</NavLink>
           <NavLink to="/news" className={mobileLinkClass} onClick={() => setOpen(false)}>News</NavLink>
           <NavLink to="/brackets" className={mobileLinkClass} onClick={() => setOpen(false)}>Events</NavLink>
@@ -126,16 +133,16 @@ export default function Navbar() {
           {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
             <NavLink to="/admin" className={mobileLinkClass} onClick={() => setOpen(false)}>Admin Dashboard</NavLink>
           )}
-          <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+          <div className="pt-2.5 mt-2 border-t border-stone-200 flex items-center justify-between">
             {user ? (
               <>
-                <span className="text-sm text-slate-700">{user.full_name} ({user.role})</span>
+                <span className="text-sm text-slate-700 font-medium">{user.full_name} ({user.college_code || user.role.replace('_', ' ')})</span>
                 <button onClick={() => setShowLogoutConfirm(true)} className="text-sm text-crimson-800 font-semibold">Log out</button>
               </>
             ) : (
-              <div className="flex gap-2">
-                <Link to="/login" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg">Sign in</Link>
-                <Link to="/register" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm bg-crimson-800 text-white rounded-lg font-semibold">Register</Link>
+              <div className="flex gap-2 w-full">
+                <Link to="/login" onClick={() => setOpen(false)} className="flex-1 text-center px-3 py-2 text-sm border border-stone-300 rounded-lg font-medium">Sign in</Link>
+                <Link to="/register" onClick={() => setOpen(false)} className="flex-1 text-center px-3 py-2 text-sm bg-crimson-800 text-white rounded-lg font-semibold">Register</Link>
               </div>
             )}
           </div>
