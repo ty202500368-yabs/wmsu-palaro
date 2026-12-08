@@ -5,6 +5,8 @@ import {
   AVATAR_MAX_BYTES,
   COR_ALLOWED_TYPES,
   COR_MAX_BYTES,
+  HIGHLIGHT_ALLOWED_TYPES,
+  HIGHLIGHT_MAX_BYTES,
   detectFileSignature,
   validateUploadedBuffer,
 } from '../src/services/uploadService.js';
@@ -45,6 +47,23 @@ describe('uploadService', () => {
     );
     assert.throws(() =>
       validateUploadedBuffer(PNG_MAGIC, 'application/pdf', COR_ALLOWED_TYPES, COR_MAX_BYTES)
+    );
+  });
+
+  it('validates highlight photo uploads (images only, max 5 MB)', () => {
+    const webpRes = validateUploadedBuffer(WEBP_MAGIC, 'image/webp', HIGHLIGHT_ALLOWED_TYPES, HIGHLIGHT_MAX_BYTES);
+    assert.deepEqual(webpRes, { mimeType: 'image/webp', ext: '.webp' });
+
+    assert.throws(() =>
+      validateUploadedBuffer(PDF_MAGIC, 'application/pdf', HIGHLIGHT_ALLOWED_TYPES, HIGHLIGHT_MAX_BYTES)
+    );
+    assert.throws(() =>
+      validateUploadedBuffer(
+        Buffer.alloc(HIGHLIGHT_MAX_BYTES + 1, 0),
+        'image/jpeg',
+        HIGHLIGHT_ALLOWED_TYPES,
+        HIGHLIGHT_MAX_BYTES
+      )
     );
   });
 });

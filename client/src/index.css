@@ -25,3 +25,39 @@
     cursor: pointer;
   }
 }
+
+@keyframes palaro-marquee-ltr {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.palaro-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: palaro-marquee-ltr 48s linear infinite;
+}
+
+.palaro-marquee-container:hover .palaro-marquee-track,
+.palaro-marquee-container:focus-within .palaro-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palaro-marquee-container {
+    overflow-x: auto;
+  }
+
+  .palaro-marquee-track {
+    animation: none;
+    transform: none;
+  }
+
+  .palaro-marquee-duplicate {
+    display: none;
+  }
+}

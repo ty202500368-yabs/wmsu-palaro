@@ -9,12 +9,15 @@ export const PUBLIC_UPLOADS_PREFIX = '/api/uploads/';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 export const COR_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+export const HIGHLIGHT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export const AVATAR_ALLOWED_TYPES = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
 };
+
+export const HIGHLIGHT_ALLOWED_TYPES = AVATAR_ALLOWED_TYPES;
 
 export const COR_ALLOWED_TYPES = {
   'application/pdf': '.pdf',
@@ -113,11 +116,13 @@ export function validateUploadedBuffer(buffer, declaredContentType, allowedTypes
   return { mimeType: detectedMime, ext: allowedTypes[detectedMime] };
 }
 
+const ALLOWED_UPLOAD_CATEGORIES = new Set(['avatars', 'cor', 'highlights']);
+
 /**
  * Persists a validated upload under server/uploads/<category>/ and returns its /api/uploads/... URL.
  */
 export async function saveUploadedFile({ category, userId, buffer, ext }) {
-  const safeCategory = category === 'avatars' ? 'avatars' : 'cor';
+  const safeCategory = ALLOWED_UPLOAD_CATEGORIES.has(category) ? category : 'cor';
   const dir = path.join(UPLOADS_ROOT, safeCategory);
   await fs.mkdir(dir, { recursive: true });
 

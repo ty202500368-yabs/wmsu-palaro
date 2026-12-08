@@ -61,3 +61,19 @@ SELECT * FROM (VALUES
   )
 ) AS v(title, category, content, is_pinned)
 WHERE NOT EXISTS (SELECT 1 FROM announcements LIMIT 1);
+
+INSERT INTO palaro_highlights (image_url, alt_text, object_position, sort_order, is_active)
+SELECT v.image_url, v.alt_text, v.object_position, v.sort_order, TRUE
+FROM (
+  VALUES
+    ('/highlights/palaro-01.jpg', 'WMSU Palaro Sepak Takraw match action', 'object-center', 1),
+    ('/highlights/palaro-02.jpg', 'WMSU students cheering from the grandstand bleachers', 'object-center', 2),
+    ('/highlights/palaro-03.jpg', 'WMSU Palaro football match on the turf field', 'object-center', 3),
+    ('/highlights/palaro-04.jpg', 'WMSU Palaro billiards player lining up a shot', 'object-center', 4),
+    ('/highlights/palaro-05.jpg', 'WMSU Palaro women’s basketball court action', 'object-center', 5),
+    ('/highlights/palaro-06.jpg', 'WMSU Palaro ultimate frisbee matchup on the field', 'object-center', 6),
+    ('/highlights/palaro-07.jpg', 'WMSU Palaro men’s volleyball double block at the net', 'object-center', 7),
+    ('/highlights/palaro-08.jpg', 'WMSU Palaro softball batter stepping up to the plate', 'object-top', 8),
+    ('/highlights/palaro-09.jpg', 'WMSU college Palaro banners displayed along the campus overpass', 'object-center', 9)
+) AS v(image_url, alt_text, object_position, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM palaro_highlights LIMIT 1);

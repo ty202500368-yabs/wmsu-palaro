@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Award, Medal, Search } from 'lucide-react';
 import { api } from '../api/client';
 import PageHeader from '../components/PageHeader';
+import MedalIcon from '../components/MedalIcon';
 import { EmptyState, SkeletonGrid } from '../components/LoadingState';
 
 export default function MedalTallyPage() {
@@ -101,15 +102,21 @@ export default function MedalTallyPage() {
                     <div className="grid grid-cols-3 gap-2 pt-3 border-t border-stone-100 text-center font-mono tabular-nums">
                       <div className="bg-amber-50 border border-amber-200/70 rounded-lg py-2">
                         <div className="text-lg font-bold text-amber-800">{c.gold_count}</div>
-                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-amber-700">Gold</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-amber-700 inline-flex items-center justify-center gap-1">
+                          <MedalIcon variant="gold" className="w-3.5 h-3.5" /> Gold
+                        </div>
                       </div>
                       <div className="bg-stone-100 border border-stone-200 rounded-lg py-2">
                         <div className="text-lg font-bold text-slate-800">{c.silver_count}</div>
-                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-600">Silver</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-600 inline-flex items-center justify-center gap-1">
+                          <MedalIcon variant="silver" className="w-3.5 h-3.5" /> Silver
+                        </div>
                       </div>
                       <div className="bg-orange-50 border border-orange-200/70 rounded-lg py-2">
                         <div className="text-lg font-bold text-orange-800">{c.bronze_count}</div>
-                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-orange-700">Bronze</div>
+                        <div className="font-sans text-[10px] font-bold uppercase tracking-wider text-orange-700 inline-flex items-center justify-center gap-1">
+                          <MedalIcon variant="bronze" className="w-3.5 h-3.5" /> Bronze
+                        </div>
                       </div>
                     </div>
                   </Link>
@@ -125,9 +132,24 @@ export default function MedalTallyPage() {
                 <tr>
                   <th className="px-4 py-3 w-14">Rank</th>
                   <th className="px-4 py-3">College / Contingent</th>
-                  <th className="px-4 py-3 text-center text-amber-300">Gold</th>
-                  <th className="px-4 py-3 text-center text-slate-300">Silver</th>
-                  <th className="px-4 py-3 text-center text-orange-300">Bronze</th>
+                  <th className="px-4 py-3 text-center text-amber-300">
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      <MedalIcon variant="gold" className="w-4 h-4" />
+                      <span className="hidden sm:inline">Gold</span>
+                    </span>
+                  </th>
+                  <th className="px-4 py-3 text-center text-slate-300">
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      <MedalIcon variant="silver" className="w-4 h-4" />
+                      <span className="hidden sm:inline">Silver</span>
+                    </span>
+                  </th>
+                  <th className="px-4 py-3 text-center text-orange-300">
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      <MedalIcon variant="bronze" className="w-4 h-4" />
+                      <span className="hidden sm:inline">Bronze</span>
+                    </span>
+                  </th>
                   <th className="px-4 py-3 text-center">Total</th>
                   <th className="px-4 py-3 text-center">Wins</th>
                 </tr>
@@ -175,7 +197,8 @@ export default function MedalTallyPage() {
                       </div>
                       {m.notes && <div className="text-xs text-slate-500 truncate">{m.notes}</div>}
                     </div>
-                    <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase border shrink-0 ${medalBadge(m.medal)}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase border shrink-0 ${medalBadge(m.medal)}`}>
+                      <MedalIcon variant={m.medal} className="w-3.5 h-3.5" />
                       {m.medal}
                     </span>
                   </div>

@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import MedalIcon from '../components/MedalIcon';
 import StatusBadge from '../components/StatusBadge';
+import PalaroHighlightMarquee from '../components/PalaroHighlightMarquee';
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -250,7 +252,7 @@ export default function HomePage() {
       </section>
 
       {/* Main Content Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
         {/* Student Quick-Access Portal Strip */}
         <section aria-label="Student quick links" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {quickLinks.map((item) => {
@@ -275,6 +277,12 @@ export default function HomePage() {
             );
           })}
         </section>
+      </div>
+
+      {/* Previous Palaro Sliding Highlights */}
+      <PalaroHighlightMarquee />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 space-y-12">
 
         {/* Latest Official Bulletins */}
         {latestBulletins.length > 0 && (
@@ -432,12 +440,18 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex justify-between">
+              <div className="px-4 py-2.5 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
                 <span>Contingent</span>
-                <div className="flex gap-3 font-mono">
-                  <span className="w-5 text-center text-amber-300">G</span>
-                  <span className="w-5 text-center text-slate-300">S</span>
-                  <span className="w-5 text-center text-orange-300">B</span>
+                <div className="flex items-center gap-3">
+                  <span className="w-5 flex justify-center">
+                    <MedalIcon variant="gold" className="w-4 h-4" />
+                  </span>
+                  <span className="w-5 flex justify-center">
+                    <MedalIcon variant="silver" className="w-4 h-4" />
+                  </span>
+                  <span className="w-5 flex justify-center">
+                    <MedalIcon variant="bronze" className="w-4 h-4" />
+                  </span>
                 </div>
               </div>
               <div className="divide-y divide-stone-100">

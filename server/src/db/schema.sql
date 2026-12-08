@@ -248,3 +248,17 @@ CREATE TABLE IF NOT EXISTS sport_medals (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sport_medals_college ON sport_medals(college_id, medal);
+
+CREATE TABLE IF NOT EXISTS palaro_highlights (
+  id SERIAL PRIMARY KEY,
+  image_url TEXT NOT NULL,
+  alt_text VARCHAR(255) NOT NULL DEFAULT 'WMSU Palaro highlight photo',
+  object_position VARCHAR(30) NOT NULL DEFAULT 'object-center' CHECK (object_position IN ('object-center', 'object-top', 'object-bottom')),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_palaro_highlights_active_order ON palaro_highlights(is_active, sort_order, created_at);

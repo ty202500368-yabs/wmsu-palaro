@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import TryoutAdminSection from '../components/TryoutAdminSection';
+import HighlightsAdminSection from '../components/HighlightsAdminSection';
 import PageHeader from '../components/PageHeader';
 
 export default function AdminDashboardPage() {
@@ -527,6 +528,14 @@ export default function AdminDashboardPage() {
               }`}
             >
               Medal Tally
+            </button>
+            <button
+              onClick={() => setTab('highlights')}
+              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
+                tab === 'highlights' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
+              }`}
+            >
+              Landing Slideshow
             </button>
           </>
         )}
@@ -1271,6 +1280,10 @@ export default function AdminDashboardPage() {
             )}
           </div>
         </div>
+      )}
+
+      {isSuperAdmin && tab === 'highlights' && (
+        <HighlightsAdminSection onNotice={setNotice} onError={setError} onConfirm={setConfirmAction} />
       )}
 
       {editingMatch && (

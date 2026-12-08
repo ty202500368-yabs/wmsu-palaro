@@ -12,6 +12,7 @@ import standingRoutes from './routes/standings.js';
 import venueRoutes from './routes/venues.js';
 import announcementRoutes from './routes/announcements.js';
 import tryoutRoutes from './routes/tryouts.js';
+import highlightRoutes from './routes/highlights.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/standings', standingRoutes);
 app.use('/api/venues', venueRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/tryouts', tryoutRoutes);
+app.use('/api/highlights', highlightRoutes);
 
 app.use(errorHandler);
 
