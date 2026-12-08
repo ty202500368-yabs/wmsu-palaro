@@ -151,6 +151,10 @@ export default function LoginPage() {
             </button>
           </form>
 
+          <p className="mt-4 text-xs text-slate-500">
+            Forgot your password? Contact your College Sports Coordinator or the WMSU Palaro Admin for a temporary password reset.
+          </p>
+
           <div className="mt-6 pt-5 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-slate-600">
             <span>
               New to WMSU Palaro?{' '}

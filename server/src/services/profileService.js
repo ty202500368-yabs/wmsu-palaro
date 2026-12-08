@@ -116,3 +116,24 @@ export const passwordChangeSchema = z
 export function parsePasswordChange(payload) {
   return passwordChangeSchema.parse(payload);
 }
+
+export const adminPasswordResetSchema = z
+  .object({
+    new_password: z
+      .string()
+      .min(6, 'New password must be at least 6 characters')
+      .max(100, 'New password must be at most 100 characters'),
+    confirm_password: z.string().min(1).max(100).optional(),
+  })
+  .strict()
+  .refine((data) => data.confirm_password === undefined || data.confirm_password === data.new_password, {
+    message: 'New password and confirmation do not match',
+    path: ['confirm_password'],
+  });
+
+/**
+ * Validates an admin password reset payload.
+ */
+export function parseAdminPasswordReset(payload) {
+  return adminPasswordResetSchema.parse(payload);
+}

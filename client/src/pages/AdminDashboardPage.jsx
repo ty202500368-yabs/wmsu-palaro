@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Trophy, Users, Calendar, Plus, Trash2, Check, X, UserCheck, MapPin, Megaphone, Pin, Medal } from 'lucide-react';
+import { Trophy, Users, Calendar, Plus, Trash2, Check, X, UserCheck, MapPin, Megaphone, Pin, Medal, KeyRound } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import TryoutAdminSection from '../components/TryoutAdminSection';
 import HighlightsAdminSection from '../components/HighlightsAdminSection';
+import ResetUserPasswordModal from '../components/ResetUserPasswordModal';
 import PageHeader from '../components/PageHeader';
 
 export default function AdminDashboardPage() {
@@ -40,6 +41,7 @@ export default function AdminDashboardPage() {
   });
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [resetPasswordUser, setResetPasswordUser] = useState(null);
 
   const [newVenue, setNewVenue] = useState({
     name: '',
@@ -700,6 +702,15 @@ export default function AdminDashboardPage() {
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold"
                         >
                           Authorize Tryout
+                        </button>
+                      )}
+                      {(isSuperAdmin || (u.role === 'student' && u.college_id === user?.college_id)) && (
+                        <button
+                          type="button"
+                          onClick={() => setResetPasswordUser(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200 text-xs font-semibold"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" /> Reset Password
                         </button>
                       )}
                       {u.status === 'active' && u.id !== user.id && (
@@ -1588,6 +1599,15 @@ export default function AdminDashboardPage() {
           </form>
         </div>
       )}
+
+      <ResetUserPasswordModal
+        targetUser={resetPasswordUser}
+        onClose={() => setResetPasswordUser(null)}
+        onSuccess={(msg) => {
+          setError('');
+          setNotice(msg);
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(confirmAction)}

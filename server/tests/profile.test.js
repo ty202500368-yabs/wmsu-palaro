@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ALLOWED_YEAR_LEVELS,
   buildProfileUpdateQuery,
+  parseAdminPasswordReset,
   parsePasswordChange,
   parseProfileUpdate,
 } from '../src/services/profileService.js';
@@ -107,6 +108,24 @@ describe('profileService', () => {
         new_password: 'newSecret456',
         confirm_password: 'differentValue',
       })
+    );
+  });
+
+  it('validates admin password reset rules (length and confirmation match)', () => {
+    const valid = parseAdminPasswordReset({
+      new_password: 'TempPass123',
+      confirm_password: 'TempPass123',
+    });
+    assert.equal(valid.new_password, 'TempPass123');
+
+    const withoutConfirm = parseAdminPasswordReset({
+      new_password: 'TempPass123',
+    });
+    assert.equal(withoutConfirm.new_password, 'TempPass123');
+
+    assert.throws(() => parseAdminPasswordReset({ new_password: 'short' }));
+    assert.throws(() =>
+      parseAdminPasswordReset({ new_password: 'TempPass123', confirm_password: 'Mismatch456' })
     );
   });
 });

@@ -5,7 +5,12 @@ import { z } from 'zod';
 import { pool, query } from '../config/db.js';
 import { config } from '../config/env.js';
 import { authenticate, authorize } from '../middleware/auth.js';
-import { buildProfileUpdateQuery, parsePasswordChange, parseProfileUpdate } from '../services/profileService.js';
+import {
+  buildProfileUpdateQuery,
+  parseAdminPasswordReset,
+  parsePasswordChange,
+  parseProfileUpdate,
+} from '../services/profileService.js';
 import {
   AVATAR_ALLOWED_TYPES,
   AVATAR_MAX_BYTES,
@@ -381,6 +386,32 @@ router.patch('/users/:id/role', authenticate, authorize('super_admin'), async (r
     );
     if (!rows[0]) return res.status(404).json({ error: 'User not found' });
     res.json({ user: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// College admin (own college students) & Super admin (any user): reset a forgotten password
+router.patch('/users/:id/password', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const { new_password } = parseAdminPasswordReset(req.body);
+    const { rows: existing } = await query('SELECT id, full_name, role, college_id FROM users WHERE id = $1', [
+      req.params.id,
+    ]);
+    const target = existing[0];
+    if (!target) return res.status(404).json({ error: 'User not found' });
+
+    if (req.user.role === 'college_admin') {
+      if (target.college_id !== req.user.college_id || target.role !== 'student') {
+        return res.status(403).json({
+          error: 'College admins can only reset passwords for student accounts in their own college',
+        });
+      }
+    }
+
+    const nextHash = await bcrypt.hash(new_password, 10);
+    await query('UPDATE users SET password_hash = $1 WHERE id = $2', [nextHash, target.id]);
+    res.json({ message: `Password reset successfully for ${target.full_name}.` });
   } catch (err) {
     next(err);
   }
