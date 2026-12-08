@@ -106,7 +106,7 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-router.post('/', authenticate, async (req, res, next) => {
+router.post('/', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {
   try {
     const data = createTeamSchema.parse(req.body);
     const collegeId =
@@ -247,7 +247,7 @@ router.post('/:id/submit-lineup', authenticate, authorize('college_admin', 'supe
   }
 });
 
-router.post('/:id/members', authenticate, async (req, res, next) => {
+router.post('/:id/members', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {
   try {
     const data = memberSchema.parse(req.body);
     const { rows: teamRows } = await query(
@@ -260,19 +260,8 @@ router.post('/:id/members', authenticate, async (req, res, next) => {
     const team = teamRows[0];
     if (!team) return res.status(404).json({ error: 'Team not found' });
 
-    const isAdmin =
-      req.user.role === 'super_admin' ||
-      (req.user.role === 'college_admin' && req.user.college_id === team.college_id);
-    const isCaptain = team.captain_id === req.user.id;
-
-    if (!isAdmin && !isCaptain) {
-      return res.status(403).json({ error: 'Not allowed to edit this roster' });
-    }
-
-    if (!isAdmin && (team.status === 'approved' || team.sport_status !== 'upcoming')) {
-      return res.status(403).json({
-        error: 'Roster is locked because the team is approved or the sport has already started.',
-      });
+    if (req.user.role === 'college_admin' && req.user.college_id !== team.college_id) {
+      return res.status(403).json({ error: 'College admins can only edit rosters in their own college' });
     }
 
     const { rows: countRows } = await query('SELECT COUNT(*)::int AS cnt FROM team_members WHERE team_id = $1', [team.id]);
@@ -292,7 +281,7 @@ router.post('/:id/members', authenticate, async (req, res, next) => {
   }
 });
 
-router.delete('/:id/members/:memberId', authenticate, async (req, res, next) => {
+router.delete('/:id/members/:memberId', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {
   try {
     const { rows: teamRows } = await query(
       `SELECT t.*, s.status AS sport_status
@@ -304,19 +293,8 @@ router.delete('/:id/members/:memberId', authenticate, async (req, res, next) => 
     const team = teamRows[0];
     if (!team) return res.status(404).json({ error: 'Team not found' });
 
-    const isAdmin =
-      req.user.role === 'super_admin' ||
-      (req.user.role === 'college_admin' && req.user.college_id === team.college_id);
-    const isCaptain = team.captain_id === req.user.id;
-
-    if (!isAdmin && !isCaptain) {
-      return res.status(403).json({ error: 'Not allowed to edit this roster' });
-    }
-
-    if (!isAdmin && (team.status === 'approved' || team.sport_status !== 'upcoming')) {
-      return res.status(403).json({
-        error: 'Roster is locked because the team is approved or the sport has already started.',
-      });
+    if (req.user.role === 'college_admin' && req.user.college_id !== team.college_id) {
+      return res.status(403).json({ error: 'College admins can only edit rosters in their own college' });
     }
 
     const { rowCount } = await query('DELETE FROM team_members WHERE id = $1 AND team_id = $2', [

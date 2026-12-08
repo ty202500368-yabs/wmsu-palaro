@@ -494,6 +494,16 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
                     <td className="px-3 py-3 space-y-1">
                       <div>
                         COR: {a.cor_url ? (a.cor_verified ? 'Verified' : 'Uploaded (Unverified)') : 'None'}
+                        {a.cor_url && (a.cor_url.startsWith('/api/uploads/') || /^https?:\/\//i.test(a.cor_url)) && (
+                          <a
+                            href={a.cor_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-2 text-crimson-800 hover:underline font-semibold"
+                          >
+                            View
+                          </a>
+                        )}
                       </div>
                       {a.active_sport_name && (
                         <div className="text-amber-700 font-semibold">

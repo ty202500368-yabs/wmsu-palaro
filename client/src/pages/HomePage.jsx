@@ -54,7 +54,7 @@ export default function HomePage() {
   const isAdmin = user?.role === 'super_admin' || user?.role === 'college_admin';
   const secondaryAction = isAdmin
     ? { to: '/admin', label: 'Admin Dashboard' }
-    : { to: user ? '/my-teams' : '/register', label: user ? 'Manage My Teams' : 'Student Registration' };
+    : { to: user ? '/tryouts' : '/register', label: user ? 'Explore Tryouts' : 'Student Registration' };
 
   const todayLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 

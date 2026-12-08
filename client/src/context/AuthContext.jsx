@@ -31,13 +31,23 @@ export function AuthProvider({ children }) {
     return api.post('/auth/register', payload);
   }
 
+  function updateUser(nextUser) {
+    setUser((prev) => (typeof nextUser === 'function' ? nextUser(prev) : nextUser));
+  }
+
+  async function refreshUser() {
+    const res = await api.get('/auth/me');
+    setUser(res.user);
+    return res.user;
+  }
+
   function logout() {
     localStorage.removeItem('wmsu_palaro_token');
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

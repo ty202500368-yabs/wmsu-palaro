@@ -36,7 +36,17 @@ erDiagram
         varchar email UK
         text password_hash
         varchar role "student | college_admin | super_admin"
+        varchar status "pending | active | rejected | inactive"
         int college_id FK
+        text cor_url
+        timestamptz cor_uploaded_at
+        boolean cor_verified
+        boolean requires_tryout_auth
+        varchar course_program
+        varchar year_level "1st Year | 2nd Year | 3rd Year | 4th Year"
+        varchar contact_number
+        varchar emergency_contact
+        text avatar_url
         timestamptz created_at
     }
 
@@ -101,8 +111,9 @@ Stores the 17 WMSU colleges and 1 External Studies Unit (`ESU`), along with thei
 - **Unique**: `code` (mixed-case preserved: `CoE`, `CN`, `CLA`, `CTE`, `CHE`, `CPESS`, `CSM`, `CCS`, `CCJE`, `CArch`, `CMed`, `CSWCD`, `CAIS`, `CFES`, `CAgri`, `CLaw`, `CPADS`, `ESU`).
 
 ### `users`
-Stores student, college admin, and super admin accounts.
-- **Constraints**: `role IN ('student', 'college_admin', 'super_admin')`, `email` unique, `student_id` unique.
+Stores student, college admin, and super admin accounts, including student athlete profile details.
+- **Constraints**: `role IN ('student', 'college_admin', 'super_admin')`, `status IN ('pending', 'active', 'rejected', 'inactive')`, `year_level IN ('1st Year', '2nd Year', '3rd Year', '4th Year')` (nullable), `email` unique, `student_id` unique.
+- **Profile Fields**: `course_program`, `year_level`, `contact_number`, `emergency_contact`, `avatar_url`, plus COR verification fields (`cor_url`, `cor_uploaded_at`, `cor_verified`, `requires_tryout_auth`).
 - **Foreign Keys**: `college_id REFERENCES colleges(id) ON DELETE SET NULL`.
 
 ### `sports`

@@ -1,12 +1,41 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { pool, query } from '../config/db.js';
 import { config } from '../config/env.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { buildProfileUpdateQuery, parsePasswordChange, parseProfileUpdate } from '../services/profileService.js';
+import {
+  AVATAR_ALLOWED_TYPES,
+  AVATAR_MAX_BYTES,
+  COR_ALLOWED_TYPES,
+  COR_MAX_BYTES,
+  deleteLocalUploadIfOwned,
+  saveUploadedFile,
+  validateUploadedBuffer,
+} from '../services/uploadService.js';
 
 const router = Router();
+
+const USER_PROFILE_FIELDS = `
+  u.id, u.student_id, u.full_name, u.email, u.role, u.status, u.college_id,
+  u.cor_url, u.cor_uploaded_at, u.cor_verified, u.requires_tryout_auth,
+  u.course_program, u.year_level, u.contact_number, u.emergency_contact, u.avatar_url,
+  u.created_at,
+  c.code AS college_code, c.name AS college_name, c.moniker AS college_moniker
+`;
+
+async function fetchUserProfileById(userId) {
+  const { rows } = await query(
+    `SELECT ${USER_PROFILE_FIELDS}
+     FROM users u
+     LEFT JOIN colleges c ON c.id = u.college_id
+     WHERE u.id = $1`,
+    [userId]
+  );
+  return rows[0] || null;
+}
 
 const registerSchema = z.object({
   student_id: z.string().min(3).max(50),
@@ -76,8 +105,7 @@ router.post('/login', async (req, res, next) => {
     const identifier = (data.identifier || data.email).trim();
 
     const { rows } = await query(
-      `SELECT u.id, u.student_id, u.full_name, u.email, u.password_hash, u.role, u.status, u.college_id,
-              c.code AS college_code, c.name AS college_name
+      `SELECT u.password_hash, ${USER_PROFILE_FIELDS}
        FROM users u
        LEFT JOIN colleges c ON c.id = u.college_id
        WHERE LOWER(u.email) = LOWER($1) OR u.student_id = $1`,
@@ -109,23 +137,129 @@ router.post('/login', async (req, res, next) => {
 
 router.get('/me', authenticate, async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `SELECT u.id, u.student_id, u.full_name, u.email, u.role, u.status, u.college_id,
-              u.cor_url, u.cor_uploaded_at, u.cor_verified, u.requires_tryout_auth,
-              c.code AS college_code, c.name AS college_name
-       FROM users u
-       LEFT JOIN colleges c ON c.id = u.college_id
-       WHERE u.id = $1`,
-      [req.user.id]
-    );
+    const user = await fetchUserProfileById(req.user.id);
 
-    if (!rows[0]) {
+    if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    if (rows[0].status !== 'active') {
+    if (user.status !== 'active') {
       return res.status(403).json({ error: 'Account is not active' });
     }
-    res.json({ user: rows[0] });
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Student: update own editable profile fields (keeps student_id, email, college_id, role, status locked)
+router.patch('/profile', authenticate, authorize('student'), async (req, res, next) => {
+  try {
+    const updates = parseProfileUpdate(req.body);
+    const { text, values } = buildProfileUpdateQuery(updates, req.user.id);
+    const { rows: updated } = await query(text, values);
+    if (!updated[0]) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const user = await fetchUserProfileById(req.user.id);
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Student: change own password after verifying current password
+router.patch('/password', authenticate, authorize('student'), async (req, res, next) => {
+  try {
+    const { current_password, new_password } = parsePasswordChange(req.body);
+    const { rows } = await query('SELECT id, password_hash FROM users WHERE id = $1', [req.user.id]);
+    const account = rows[0];
+    if (!account) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const matches = await bcrypt.compare(current_password, account.password_hash);
+    if (!matches) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    const nextHash = await bcrypt.hash(new_password, 10);
+    await query('UPDATE users SET password_hash = $1 WHERE id = $2', [nextHash, req.user.id]);
+    res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Student: consolidated athlete summary (active assignment, teams, tryout applications, history)
+router.get('/profile/summary', authenticate, authorize('student'), async (req, res, next) => {
+  try {
+    const [activeRes, teamsRes, appsRes, historyRes] = await Promise.all([
+      query(
+        `SELECT tm.id AS member_id, tm.team_id, tm.jersey_number, tm.position, tm.created_at AS assigned_at,
+                t.name AS team_name, t.status AS team_status,
+                s.id AS sport_id, s.name AS sport_name, s.category AS sport_category,
+                c.code AS college_code, c.name AS college_name, c.moniker AS college_moniker
+         FROM team_members tm
+         JOIN teams t ON t.id = tm.team_id
+         JOIN sports s ON s.id = t.sport_id
+         JOIN colleges c ON c.id = t.college_id
+         WHERE tm.user_id = $1 AND tm.status = 'active'
+         LIMIT 1`,
+        [req.user.id]
+      ),
+      query(
+        `SELECT t.id, t.name, t.status, t.created_at,
+                s.id AS sport_id, s.name AS sport_name, s.category AS sport_category,
+                c.code AS college_code, c.name AS college_name,
+                (t.captain_id = $1) AS is_captain,
+                BOOL_OR(tm.id IS NOT NULL) AS is_member,
+                MAX(tm.jersey_number) AS jersey_number,
+                MAX(tm.position) AS position
+         FROM teams t
+         JOIN sports s ON s.id = t.sport_id
+         JOIN colleges c ON c.id = t.college_id
+         LEFT JOIN team_members tm ON tm.team_id = t.id AND tm.user_id = $1 AND tm.status = 'active'
+         WHERE t.captain_id = $1 OR tm.id IS NOT NULL
+         GROUP BY t.id, s.id, c.id
+         ORDER BY t.created_at DESC`,
+        [req.user.id]
+      ),
+      query(
+        `SELECT ta.id, ta.tryout_id, ta.status, ta.decision_notes, ta.created_at, ta.updated_at,
+                te.title AS tryout_title, te.tryout_date, te.tryout_time, te.venue, te.status AS tryout_status,
+                s.id AS sport_id, s.name AS sport_name,
+                c.code AS college_code,
+                ev.total_score
+         FROM tryout_applications ta
+         JOIN tryout_events te ON te.id = ta.tryout_id
+         JOIN sports s ON s.id = te.sport_id
+         JOIN colleges c ON c.id = te.college_id
+         LEFT JOIN tryout_evaluations ev ON ev.application_id = ta.id
+         WHERE ta.student_id = $1
+         ORDER BY ta.created_at DESC
+         LIMIT 10`,
+        [req.user.id]
+      ),
+      query(
+        `SELECT h.id, h.action, h.reason, h.created_at,
+                s.name AS sport_name, t.name AS team_name, c.code AS college_code
+         FROM sport_assignment_history h
+         LEFT JOIN sports s ON s.id = h.sport_id
+         LEFT JOIN teams t ON t.id = h.team_id
+         LEFT JOIN colleges c ON c.id = h.college_id
+         WHERE h.student_id = $1
+         ORDER BY h.created_at DESC
+         LIMIT 10`,
+        [req.user.id]
+      ),
+    ]);
+
+    res.json({
+      active_assignment: activeRes.rows[0] || null,
+      teams: teamsRes.rows,
+      tryout_applications: appsRes.rows,
+      assignment_history: historyRes.rows,
+    });
   } catch (err) {
     next(err);
   }
@@ -252,22 +386,102 @@ router.patch('/users/:id/role', authenticate, authorize('super_admin'), async (r
   }
 });
 
-// Student: upload/update COR (Certificate of Registration) URL or reference
-router.post('/cor', authenticate, authorize('student'), async (req, res, next) => {
+// Student: upload profile avatar image (PNG, JPEG, WebP up to 2 MB)
+router.post(
+  '/avatar',
+  authenticate,
+  authorize('student'),
+  express.raw({ type: '*/*', limit: AVATAR_MAX_BYTES }),
+  async (req, res, next) => {
+    try {
+      const { ext } = validateUploadedBuffer(
+        req.body,
+        req.headers['content-type'],
+        AVATAR_ALLOWED_TYPES,
+        AVATAR_MAX_BYTES
+      );
+      const { rows: existing } = await query('SELECT avatar_url FROM users WHERE id = $1', [req.user.id]);
+      if (!existing[0]) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const avatarPath = await saveUploadedFile({
+        category: 'avatars',
+        userId: req.user.id,
+        buffer: req.body,
+        ext,
+      });
+
+      await query('UPDATE users SET avatar_url = $1 WHERE id = $2', [avatarPath, req.user.id]);
+      await deleteLocalUploadIfOwned(existing[0].avatar_url);
+
+      const user = await fetchUserProfileById(req.user.id);
+      res.json({ user });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Student: remove own uploaded avatar image
+router.delete('/avatar', authenticate, authorize('student'), async (req, res, next) => {
   try {
-    const { cor_url } = z.object({ cor_url: z.string().min(3).max(500) }).parse(req.body);
-    const { rows } = await query(
-      `UPDATE users
-       SET cor_url = $1, cor_uploaded_at = NOW(), cor_verified = FALSE
-       WHERE id = $2
-       RETURNING id, cor_url, cor_uploaded_at, cor_verified`,
-      [cor_url.trim(), req.user.id]
-    );
-    res.json({ cor: rows[0] });
+    const { rows: existing } = await query('SELECT avatar_url FROM users WHERE id = $1', [req.user.id]);
+    if (!existing[0]) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    await query('UPDATE users SET avatar_url = NULL WHERE id = $1', [req.user.id]);
+    await deleteLocalUploadIfOwned(existing[0].avatar_url);
+
+    const user = await fetchUserProfileById(req.user.id);
+    res.json({ user });
   } catch (err) {
     next(err);
   }
 });
+
+// Student: upload COR (Certificate of Registration) file (PDF, PNG, JPEG, WebP up to 5 MB)
+router.post(
+  '/cor',
+  authenticate,
+  authorize('student'),
+  express.raw({ type: '*/*', limit: COR_MAX_BYTES }),
+  async (req, res, next) => {
+    try {
+      const { ext } = validateUploadedBuffer(
+        req.body,
+        req.headers['content-type'],
+        COR_ALLOWED_TYPES,
+        COR_MAX_BYTES
+      );
+      const { rows: existing } = await query('SELECT cor_url FROM users WHERE id = $1', [req.user.id]);
+      if (!existing[0]) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const corPath = await saveUploadedFile({
+        category: 'cor',
+        userId: req.user.id,
+        buffer: req.body,
+        ext,
+      });
+
+      const { rows } = await query(
+        `UPDATE users
+         SET cor_url = $1, cor_uploaded_at = NOW(), cor_verified = FALSE
+         WHERE id = $2
+         RETURNING id, cor_url, cor_uploaded_at, cor_verified`,
+        [corPath, req.user.id]
+      );
+      await deleteLocalUploadIfOwned(existing[0].cor_url);
+
+      res.json({ cor: rows[0] });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // Admin: verify student COR
 router.patch('/users/:id/cor-verify', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {

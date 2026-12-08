@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Award, Bell, Calendar, CheckCircle2, ClipboardCheck, FileText, MapPin, Search, Users } from 'lucide-react';
+import { Award, Bell, Calendar, CheckCircle2, ClipboardCheck, MapPin, Search, Users } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import CorUploader from '../components/CorUploader';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
@@ -9,7 +10,7 @@ import Modal from '../components/Modal';
 import { EmptyState, SkeletonGrid } from '../components/LoadingState';
 
 export default function TryoutsPage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const [tab, setTab] = useState('available');
   const [tryouts, setTryouts] = useState([]);
   const [myApps, setMyApps] = useState([]);
@@ -18,7 +19,6 @@ export default function TryoutsPage() {
   const [q, setQ] = useState('');
   const [selectedTryout, setSelectedTryout] = useState(null);
   const [applyNotes, setApplyNotes] = useState('');
-  const [corUrl, setCorUrl] = useState('');
   const [corStatus, setCorStatus] = useState({ url: '', verified: false });
   const [withdrawTarget, setWithdrawTarget] = useState(null);
   const [notice, setNotice] = useState('');
@@ -40,7 +40,6 @@ export default function TryoutsPage() {
       setNotifications(nRes.notifications || []);
       if (meRes.user) {
         setCorStatus({ url: meRes.user.cor_url || '', verified: Boolean(meRes.user.cor_verified) });
-        if (!corUrl && meRes.user.cor_url) setCorUrl(meRes.user.cor_url);
       }
     } catch (err) {
       setError(err.message);
@@ -52,18 +51,6 @@ export default function TryoutsPage() {
   useEffect(() => {
     loadAll();
   }, [q]);
-
-  async function handleSaveCor(e) {
-    e.preventDefault();
-    setError('');
-    try {
-      const res = await api.post('/auth/cor', { cor_url: corUrl });
-      setCorStatus({ url: res.cor.cor_url, verified: res.cor.cor_verified });
-      setNotice('COR submitted for College Admin verification.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
 
   async function handleApply(tryoutId) {
     setError('');
@@ -135,40 +122,16 @@ export default function TryoutsPage() {
         </div>
 
         {user?.role === 'student' && (
-          <form onSubmit={handleSaveCor} className="bg-white rounded-xl border border-stone-200 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <label htmlFor="cor-url-input" className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-700 flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-crimson-800" /> Certificate of Registration (COR)
-              </label>
-              {corStatus.url && (
-                <span
-                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${
-                    corStatus.verified
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border-amber-200'
-                  }`}
-                >
-                  {corStatus.verified ? 'Verified' : 'Pending Verification'}
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <input
-                id="cor-url-input"
-                required
-                value={corUrl}
-                onChange={(e) => setCorUrl(e.target.value)}
-                placeholder="Paste Google Drive / COR document link or reference..."
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shrink-0 transition"
-              >
-                Save COR
-              </button>
-            </div>
-          </form>
+          <div className="bg-white rounded-xl border border-stone-200 p-5">
+            <CorUploader
+              corUrl={corStatus.url}
+              corVerified={corStatus.verified}
+              onUploaded={(cor) => {
+                setCorStatus({ url: cor.cor_url, verified: Boolean(cor.cor_verified) });
+                updateUser((prev) => (prev ? { ...prev, ...cor } : prev));
+              }}
+            />
+          </div>
         )}
       </div>
 

@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from './ConfirmModal';
+import UserAvatar from './UserAvatar';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -28,14 +29,17 @@ export default function Navbar() {
     setOpen(false);
   }
 
-  const initials = user?.full_name
-    ? user.full_name
-        .split(' ')
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
-    : 'WP';
+  const userSummary = (
+    <>
+      <UserAvatar fullName={user?.full_name} avatarUrl={user?.avatar_url} />
+      <div className="leading-tight">
+        <div className="text-xs font-semibold text-slate-900">{user?.full_name}</div>
+        <div className="text-[11px] text-slate-500 font-medium">
+          {user?.college_code || user?.role.replace('_', ' ')}
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <header className="bg-white/95 backdrop-blur-md text-slate-900 border-t-2 border-t-crimson-800 border-b border-stone-200 sticky top-0 z-40">
@@ -62,7 +66,7 @@ export default function Navbar() {
             <NavLink to="/medal-tally" className={linkClass}>Medal Tally</NavLink>
             <NavLink to="/teams" className={linkClass}>Teams</NavLink>
             {user && <NavLink to="/tryouts" className={linkClass}>Tryouts</NavLink>}
-            {user && <NavLink to="/my-teams" className={linkClass}>My Teams</NavLink>}
+            {user?.role === 'student' && <NavLink to="/profile" className={linkClass}>My Profile</NavLink>}
             {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
               <NavLink to="/admin" className={linkClass}>Admin</NavLink>
             )}
@@ -71,17 +75,19 @@ export default function Navbar() {
           <div className="hidden lg:flex items-center gap-3 shrink-0">
             {user ? (
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2.5 pl-3 border-l border-stone-200">
-                  <span className="w-8 h-8 rounded-full bg-crimson-800 text-white text-xs font-bold flex items-center justify-center">
-                    {initials}
-                  </span>
-                  <div className="leading-tight">
-                    <div className="text-xs font-semibold text-slate-900">{user.full_name}</div>
-                    <div className="text-[11px] text-slate-500 font-medium">
-                      {user.college_code || user.role.replace('_', ' ')}
-                    </div>
+                {user.role === 'student' ? (
+                  <Link
+                    to="/profile"
+                    title="My Profile"
+                    className="flex items-center gap-2.5 pl-3 border-l border-stone-200 hover:opacity-80 transition"
+                  >
+                    {userSummary}
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-2.5 pl-3 border-l border-stone-200">
+                    {userSummary}
                   </div>
-                </div>
+                )}
                 <button
                   onClick={() => setShowLogoutConfirm(true)}
                   className="p-2 rounded-lg text-slate-500 hover:text-crimson-800 hover:bg-stone-100 transition"
@@ -129,14 +135,27 @@ export default function Navbar() {
           <NavLink to="/medal-tally" className={mobileLinkClass} onClick={() => setOpen(false)}>Medal Tally</NavLink>
           <NavLink to="/teams" className={mobileLinkClass} onClick={() => setOpen(false)}>Teams</NavLink>
           {user && <NavLink to="/tryouts" className={mobileLinkClass} onClick={() => setOpen(false)}>Tryouts</NavLink>}
-          {user && <NavLink to="/my-teams" className={mobileLinkClass} onClick={() => setOpen(false)}>My Teams</NavLink>}
+          {user?.role === 'student' && (
+            <NavLink to="/profile" className={mobileLinkClass} onClick={() => setOpen(false)}>My Profile</NavLink>
+          )}
           {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
             <NavLink to="/admin" className={mobileLinkClass} onClick={() => setOpen(false)}>Admin Dashboard</NavLink>
           )}
           <div className="pt-2.5 mt-2 border-t border-stone-200 flex items-center justify-between">
             {user ? (
               <>
-                <span className="text-sm text-slate-700 font-medium">{user.full_name} ({user.college_code || user.role.replace('_', ' ')})</span>
+                {user.role === 'student' ? (
+                  <Link
+                    to="/profile"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 text-sm text-slate-700 font-medium hover:text-crimson-800"
+                  >
+                    <UserAvatar fullName={user.full_name} avatarUrl={user.avatar_url} sizeClass="w-7 h-7 text-[11px]" />
+                    <span>{user.full_name} ({user.college_code || user.role.replace('_', ' ')})</span>
+                  </Link>
+                ) : (
+                  <span className="text-sm text-slate-700 font-medium">{user.full_name} ({user.college_code || user.role.replace('_', ' ')})</span>
+                )}
                 <button onClick={() => setShowLogoutConfirm(true)} className="text-sm text-crimson-800 font-semibold">Log out</button>
               </>
             ) : (

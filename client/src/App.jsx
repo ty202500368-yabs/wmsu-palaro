@@ -8,11 +8,11 @@ import RegisterPage from './pages/RegisterPage';
 import SchedulesPage from './pages/SchedulesPage';
 import BracketsPage from './pages/BracketsPage';
 import TeamsPage from './pages/TeamsPage';
-import MyTeamsPage from './pages/MyTeamsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import NewsPage from './pages/NewsPage';
 import TryoutsPage from './pages/TryoutsPage';
 import MedalTallyPage from './pages/MedalTallyPage';
+import ProfilePage from './pages/ProfilePage';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -57,10 +57,10 @@ export default function App() {
                 }
               />
               <Route
-                path="/my-teams"
+                path="/profile"
                 element={
-                  <ProtectedRoute>
-                    <PageContainer><MyTeamsPage /></PageContainer>
+                  <ProtectedRoute roles={['student']}>
+                    <PageContainer><ProfilePage /></PageContainer>
                   </ProtectedRoute>
                 }
               />

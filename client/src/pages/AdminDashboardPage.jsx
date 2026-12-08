@@ -659,6 +659,16 @@ export default function AdminDashboardPage() {
                           <X className="w-3.5 h-3.5" /> Reject
                         </button>
                       )}
+                      {u.cor_url && (u.cor_url.startsWith('/api/uploads/') || /^https?:\/\//i.test(u.cor_url)) && (
+                        <a
+                          href={u.cor_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200 text-xs font-semibold"
+                        >
+                          View COR
+                        </a>
+                      )}
                       {u.cor_url && !u.cor_verified && (
                         <button
                           onClick={async () => {

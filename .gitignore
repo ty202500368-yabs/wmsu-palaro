@@ -4,3 +4,5 @@ dist
 .DS_Store
 AccountTest.md 
 .agents
+tasks
+server/uploads

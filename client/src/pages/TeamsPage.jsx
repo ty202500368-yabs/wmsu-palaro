@@ -15,7 +15,7 @@ export default function TeamsPage() {
   const [filters, setFilters] = useState({
     sport_id: searchParams.get('sport_id') || '',
     college_id: searchParams.get('college_id') || '',
-    status: '',
+    status: 'approved',
     q: '',
   });
   const [selectedTeam, setSelectedTeam] = useState(null);
@@ -60,10 +60,10 @@ export default function TeamsPage() {
     }
   }
 
-  const hasActiveFilters = Boolean(filters.sport_id || filters.college_id || filters.status || filters.q);
+  const hasActiveFilters = Boolean(filters.sport_id || filters.college_id || filters.status !== 'approved' || filters.q);
 
   function resetFilters() {
-    setFilters({ sport_id: '', college_id: '', status: '', q: '' });
+    setFilters({ sport_id: '', college_id: '', status: 'approved', q: '' });
     setSearchParams({});
   }
 

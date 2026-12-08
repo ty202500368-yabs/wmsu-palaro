@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, Megaphone, Pin, Search, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Calendar, ClipboardList, Megaphone, Pin, Search, Trophy } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/PageHeader';
@@ -59,10 +59,10 @@ export default function NewsPage() {
           <>
             {user?.role === 'student' && (
               <Link
-                to="/my-teams"
+                to="/tryouts"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-crimson-800 text-white text-xs font-semibold hover:bg-crimson-700 transition"
               >
-                <Users className="w-3.5 h-3.5" /> My Teams
+                <ClipboardList className="w-3.5 h-3.5" /> Tryouts
               </Link>
             )}
             <Link
