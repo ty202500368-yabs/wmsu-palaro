@@ -7,6 +7,8 @@ import { X } from 'lucide-react';
  */
 export default function Modal({ open, onClose, title, subtitle, eyebrow, maxWidth = 'max-w-lg', children }) {
   const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -14,14 +16,14 @@ export default function Modal({ open, onClose, title, subtitle, eyebrow, maxWidt
     closeRef.current?.focus();
 
     function handleKeyDown(e) {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') onCloseRef.current?.();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       if (prevActive instanceof HTMLElement) prevActive.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -32,7 +34,7 @@ export default function Modal({ open, onClose, title, subtitle, eyebrow, maxWidt
       aria-modal="true"
       aria-label={title || 'Dialog'}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
       <div className={`bg-white rounded-xl border border-stone-200 ${maxWidth} w-full p-6 sm:p-7 shadow-xl max-h-[88vh] overflow-y-auto space-y-4`}>
@@ -53,7 +55,7 @@ export default function Modal({ open, onClose, title, subtitle, eyebrow, maxWidt
           <button
             ref={closeRef}
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current?.()}
             aria-label="Close dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-stone-100 transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson-800"
           >

@@ -5,18 +5,13 @@ import {
   Award,
   Calendar,
   ChevronRight,
-  ClipboardList,
   Flame,
   MapPin,
   Megaphone,
-  Pin,
-  Trophy,
-  Users,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import MedalIcon from '../components/MedalIcon';
-import StatusBadge from '../components/StatusBadge';
 import PalaroHighlightMarquee from '../components/PalaroHighlightMarquee';
 
 export default function HomePage() {
@@ -24,7 +19,6 @@ export default function HomePage() {
   const [sports, setSports] = useState([]);
   const [matches, setMatches] = useState([]);
   const [colleges, setColleges] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,13 +26,11 @@ export default function HomePage() {
       api.get('/sports').catch(() => ({ sports: [] })),
       api.get('/matches').catch(() => ({ matches: [] })),
       api.get('/standings/overview/colleges').catch(() => ({ colleges: [] })),
-      api.get('/announcements').catch(() => ({ announcements: [] })),
     ])
-      .then(([s, m, c, a]) => {
+      .then(([s, m, c]) => {
         setSports(s.sports || []);
         setMatches(m.matches || []);
         setColleges(c.colleges || []);
-        setAnnouncements(a.announcements || []);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -49,14 +41,10 @@ export default function HomePage() {
     .sort((a, b) => (a.status === 'ongoing' ? -1 : b.status === 'ongoing' ? 1 : 0))
     .slice(0, 4);
 
-  const latestBulletins = [...announcements]
-    .sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)))
-    .slice(0, 3);
-
   const isAdmin = user?.role === 'super_admin' || user?.role === 'college_admin';
   const secondaryAction = isAdmin
     ? { to: '/admin', label: 'Admin Dashboard' }
-    : { to: user ? '/tryouts' : '/register', label: user ? 'Explore Tryouts' : 'Student Registration' };
+    : { to: '/medal-tally', label: 'View Medal Tally' };
 
   const todayLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -68,36 +56,34 @@ export default function HomePage() {
       desc: 'Live scores, court assignments, and daily tip-off times.',
     },
     {
-      to: '/brackets',
-      icon: Trophy,
-      label: 'Brackets & Standings',
-      desc: 'Track elimination progression and round-robin tables.',
-    },
-    {
-      to: user ? '/tryouts' : '/login',
-      icon: ClipboardList,
-      label: 'College Tryouts',
-      desc: 'Submit your COR and apply for official college rosters.',
-    },
-    {
       to: '/medal-tally',
       icon: Award,
       label: 'Medal Tally',
       desc: 'Follow overall Gold, Silver, and Bronze college rankings.',
     },
+    ...(user
+      ? [
+          {
+            to: '/news',
+            icon: Megaphone,
+            label: 'News & Announcements',
+            desc: 'Official advisories, schedule updates, and match recaps.',
+          },
+        ]
+      : []),
   ];
 
   return (
     <div>
       {/* Full-Bleed Campus Hero */}
       <section
-        className="relative bg-slate-950 text-white bg-cover bg-center min-h-[540px] flex items-center"
+        className="relative bg-slate-950 text-white bg-cover bg-center min-h-[520px] flex items-center"
         style={{ backgroundImage: "url('/wmsu-campus.jpg')" }}
       >
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/55 to-slate-950/35" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-slate-950/20" />
 
-        <div className="relative max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 lg:pt-16 lg:pb-10">
+        <div className="relative max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-10 lg:pt-16 lg:pb-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             {/* Left Institutional Editorial Column */}
             <div className="lg:col-span-7 space-y-6">
@@ -115,15 +101,15 @@ export default function HomePage() {
               </h1>
 
               <p className="text-white/85 text-sm sm:text-base max-w-xl leading-relaxed">
-                The official Western Mindanao State University intramurals portal for all 17 colleges and the External Studies Unit. Follow brackets, verify match schedules, and represent your contingent.
+                The official Western Mindanao State University intramurals portal for all 17 colleges and the External Studies Unit. Track match schedules and live college medal standings.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  to="/brackets"
+                  to="/schedules"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-crimson-800 text-white text-sm font-semibold hover:bg-crimson-700 border border-crimson-600/50 transition"
                 >
-                  Explore Events &amp; Brackets <ArrowRight className="w-4 h-4" />
+                  View Match Schedules <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to={secondaryAction.to}
@@ -149,7 +135,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right Column: Matchday Center */}
+            {/* Right Column: Matchday Center (Scheduling) */}
             <div className="lg:col-span-5">
               <div className="bg-slate-950/80 backdrop-blur-md border border-white/15 rounded-xl p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between text-xs pb-2 border-b border-white/10">
@@ -165,7 +151,7 @@ export default function HomePage() {
                   </div>
                 ) : nextOnCourt.length === 0 ? (
                   <div className="py-10 px-4 text-center text-xs text-white/70 border border-white/10 rounded-lg bg-white/5">
-                    No active or scheduled fixtures yet. Upcoming matchups will appear here once brackets are published.
+                    No active or scheduled fixtures yet. Upcoming matchups will appear here once schedules are published.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -230,31 +216,16 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-
-          {/* Bottom Sport Quick-Jump Strip */}
-          {sports.length > 0 && (
-            <div className="mt-8 pt-4 border-t border-white/15 flex items-center gap-2 overflow-x-auto pb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55 shrink-0 mr-1">
-                Quick Jump:
-              </span>
-              {sports.map((s) => (
-                <Link
-                  key={s.id}
-                  to={`/brackets?sport_id=${s.id}`}
-                  className="shrink-0 px-3 py-1 rounded-md bg-black/50 backdrop-blur-sm border border-white/15 text-xs font-medium text-white/90 hover:bg-white/15 hover:border-white/30 transition"
-                >
-                  {s.name}
-                </Link>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 
       {/* Main Content Container */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 space-y-12">
-        {/* Student Quick-Access Portal Strip */}
-        <section aria-label="Student quick links" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Focused Quick Links: Scheduling, Medal Tally, and News (when signed in) */}
+        <section
+          aria-label="Quick links"
+          className={`grid grid-cols-1 gap-4 ${user ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+        >
           {quickLinks.map((item) => {
             const Icon = item.icon;
             return (
@@ -331,7 +302,7 @@ export default function HomePage() {
                 {colleges.slice(0, 10).map((c, idx) => (
                   <Link
                     key={c.id}
-                    to={`/teams?college_id=${c.id}`}
+                    to="/medal-tally"
                     className="px-4 sm:px-6 py-3 flex items-center justify-between gap-4 text-sm hover:bg-stone-50 transition"
                   >
                     <div className="flex items-center gap-4 min-w-0">
@@ -368,151 +339,8 @@ export default function HomePage() {
       </div>
 
       {/* Previous Palaro Sliding Highlights */}
-      <PalaroHighlightMarquee />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10 space-y-12">
-
-        {/* Latest Official Bulletins */}
-        {latestBulletins.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-end justify-between gap-4 border-b border-stone-200 pb-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800 flex items-center gap-1.5">
-                  <Megaphone className="w-3.5 h-3.5" /> Official Bulletin
-                </div>
-                <h2 className="font-serif text-2xl font-bold text-slate-900 mt-0.5">
-                  Campus Advisories &amp; Recaps
-                </h2>
-              </div>
-              <Link to="/news" className="text-xs font-semibold text-crimson-800 hover:underline inline-flex items-center gap-1">
-                All announcements <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {latestBulletins.map((post) => (
-                <Link
-                  key={post.id}
-                  to="/news"
-                  className={`bg-white rounded-xl border p-5 flex flex-col justify-between gap-3 hover:border-crimson-800/50 transition ${
-                    post.is_pinned ? 'border-stone-300 border-l-4 border-l-crimson-800' : 'border-stone-200'
-                  }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold uppercase tracking-wider text-crimson-800 inline-flex items-center gap-1">
-                        {post.is_pinned && <Pin className="w-3 h-3" />}
-                        {post.category ? post.category.replace(/_/g, ' ') : 'Bulletin'}
-                      </span>
-                      <span className="text-slate-400 font-mono">
-                        {new Date(post.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </span>
-                    </div>
-                    <h3 className="font-serif font-bold text-base text-slate-900 line-clamp-2 leading-snug">
-                      {post.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {post.content}
-                    </p>
-                  </div>
-                  <div className="text-xs font-semibold text-crimson-800 inline-flex items-center gap-1 pt-2 border-t border-stone-100">
-                    Read advisory <ArrowRight className="w-3 h-3" />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* THE SEASON - Events currently in play */}
-        <section className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-3">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">The Season</div>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">
-                Events Currently in Play
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Select any sport to open its live tournament bracket and team standings.
-              </p>
-            </div>
-            <Link
-              to="/brackets"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-slate-800 hover:bg-stone-50 w-fit"
-            >
-              All Events <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sports.map((sport) => (
-              <Link
-                key={sport.id}
-                to={`/brackets?sport_id=${sport.id}`}
-                className="group bg-white rounded-xl border border-stone-200 p-5 hover:border-crimson-800/60 transition flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-crimson-800">
-                      {sport.category}
-                    </span>
-                    <h3 className="font-serif font-bold text-slate-900 text-lg mt-0.5 group-hover:text-crimson-800 transition">
-                      {sport.name}
-                    </h3>
-                  </div>
-                  <StatusBadge status={sport.status} />
-                </div>
-                <div className="flex items-center justify-between text-xs text-slate-600 pt-3 border-t border-stone-100">
-                  <span className="inline-flex items-center gap-1.5 font-medium font-mono tabular-nums">
-                    <Users className="w-3.5 h-3.5 text-slate-400" /> {sport.approved_teams_count} Teams
-                  </span>
-                  <span className={sport.registration_open !== false ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
-                    {sport.registration_open !== false ? 'Reg Open' : 'Reg Closed'}
-                  </span>
-                  <span className="capitalize text-slate-500">{sport.format.replace(/_/g, ' ')}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        {/* Participating Colleges */}
-        <section className="space-y-4">
-          <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">Contingents</div>
-              <h2 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-                Participating Colleges &amp; ESU
-              </h2>
-              <p className="text-sm text-slate-600">Select a college to inspect its official teams and rosters.</p>
-            </div>
-            <Link to="/teams" className="text-xs font-semibold text-crimson-800 hover:underline shrink-0">
-              Browse all teams →
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {colleges.map((c) => (
-              <Link
-                key={c.id}
-                to={`/teams?college_id=${c.id}`}
-                className="bg-white rounded-xl border border-stone-200 p-3.5 hover:border-crimson-800/50 transition group"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-crimson-800 group-hover:underline">{c.code}</span>
-                  {(c.total_medals > 0) && (
-                    <span className="font-mono tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                      {c.total_medals}M
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs font-semibold text-amber-700 mt-0.5">{c.moniker || 'Contingent'}</div>
-                <div className="text-[11px] text-slate-500 truncate mt-0.5" title={c.name}>
-                  {c.name}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
+      <div className="pb-10">
+        <PalaroHighlightMarquee />
       </div>
     </div>
   );

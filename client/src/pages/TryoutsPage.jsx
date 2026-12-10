@@ -90,7 +90,7 @@ export default function TryoutsPage() {
       <PageHeader
         eyebrow="Student Athlete Eligibility"
         title="Sports Tryouts & Official Assignment"
-        description="Browse college tryouts, submit your Certificate of Registration (COR), and track selection decisions."
+        description="Browse open tryouts for your college, submit your Certificate of Registration (COR), and track selection decisions."
       />
 
       {/* Official Assignment & COR Row */}
@@ -197,7 +197,7 @@ export default function TryoutsPage() {
               aria-label="Search tryouts"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search sport or college..."
+              placeholder="Search sport or tryout..."
               className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
             />
           </div>
@@ -211,7 +211,7 @@ export default function TryoutsPage() {
           <EmptyState
             icon={ClipboardCheck}
             title="No open tryouts"
-            description="There are no open college tryouts matching your search right now."
+            description="There are no open tryouts for your college matching your search right now."
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

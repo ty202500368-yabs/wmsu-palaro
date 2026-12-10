@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeEvaluationTotal, validateTryoutEligibility } from '../src/services/tryoutService.js';
+import {
+  computeEvaluationTotal,
+  getTryoutVisibilityScope,
+  validateTryoutEligibility,
+} from '../src/services/tryoutService.js';
 
 describe('tryoutService', () => {
   it('computes average evaluation score across criteria', () => {
@@ -55,5 +59,29 @@ describe('tryoutService', () => {
       activeAssignment: { sport_id: 1, sport_name: 'Basketball Men' },
     });
     assert.equal(assigned.eligible, false);
+  });
+
+  it('scopes tryout visibility strictly to the student or college_admin own college', () => {
+    const studentScope = getTryoutVisibilityScope({
+      role: 'student',
+      userCollegeId: 8,
+      requestedCollegeId: 3,
+    });
+    assert.deepEqual(studentScope, {
+      empty: false,
+      allowedStatuses: ['published', 'open'],
+      collegeId: 8,
+      ignoreStatusFilter: true,
+    });
+
+    assert.deepEqual(getTryoutVisibilityScope({ role: 'student', userCollegeId: null }), { empty: true });
+
+    const adminScope = getTryoutVisibilityScope({
+      role: 'super_admin',
+      userCollegeId: null,
+      requestedCollegeId: 5,
+    });
+    assert.equal(adminScope.collegeId, 5);
+    assert.equal(adminScope.allowedStatuses, null);
   });
 });

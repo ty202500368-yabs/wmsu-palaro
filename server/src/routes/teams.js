@@ -22,6 +22,7 @@ const createTeamSchema = z.object({
 });
 
 const memberSchema = z.object({
+  user_id: z.number().int().positive().optional().nullable(),
   player_name: z.string().min(2).max(150),
   student_id: z.string().max(50).optional().nullable(),
   jersey_number: z.string().max(10).optional().nullable(),
@@ -164,7 +165,7 @@ router.post('/', authenticate, authorize('college_admin', 'super_admin'), async 
   }
 });
 
-router.patch('/:id/status', authenticate, authorize('college_admin', 'super_admin'), async (req, res, next) => {
+router.patch('/:id/status', authenticate, authorize('super_admin'), async (req, res, next) => {
   try {
     const { status } = z.object({ status: z.enum(['pending', 'approved', 'rejected']) }).parse(req.body);
     const { rows: existing } = await query(
@@ -176,19 +177,9 @@ router.patch('/:id/status', authenticate, authorize('college_admin', 'super_admi
     );
     if (!existing[0]) return res.status(404).json({ error: 'Team not found' });
 
-    if (req.user.role === 'college_admin' && existing[0].college_id !== req.user.college_id) {
-      return res.status(403).json({ error: 'College admins can only manage teams in their own college' });
-    }
-
-    if (existing[0].lineup_submitted && req.user.role !== 'super_admin') {
-      return res.status(403).json({
-        error: 'Submitted official lineups must be approved or rejected by the Super Admin.',
-      });
-    }
-
     if (status === 'approved') {
       const { rows: countRows } = await query(
-        'SELECT COUNT(*)::int AS cnt FROM team_members WHERE team_id = $1',
+        "SELECT COUNT(*)::int AS cnt FROM team_members WHERE team_id = $1 AND status = 'active'",
         [req.params.id]
       );
       if (countRows[0].cnt < existing[0].min_players) {
@@ -264,16 +255,65 @@ router.post('/:id/members', authenticate, authorize('college_admin', 'super_admi
       return res.status(403).json({ error: 'College admins can only edit rosters in their own college' });
     }
 
-    const { rows: countRows } = await query('SELECT COUNT(*)::int AS cnt FROM team_members WHERE team_id = $1', [team.id]);
+    if (req.user.role === 'college_admin' && team.status === 'approved') {
+      return res.status(403).json({ error: 'Approved lineups are locked. Contact Super Admin to make changes.' });
+    }
+
+    const { rows: countRows } = await query(
+      "SELECT COUNT(*)::int AS cnt FROM team_members WHERE team_id = $1 AND status = 'active'",
+      [team.id]
+    );
     if (countRows[0].cnt >= team.max_players) {
       return res.status(400).json({ error: `Roster is full (max ${team.max_players} players)` });
     }
 
+    let resolvedUserId = data.user_id || null;
+    let resolvedName = data.player_name.trim();
+    let resolvedStudentId = data.student_id?.trim() || null;
+
+    if (resolvedUserId) {
+      const { rows: studentRows } = await query(
+        "SELECT id, full_name, student_id, college_id, status FROM users WHERE id = $1 AND role = 'student'",
+        [resolvedUserId]
+      );
+      const student = studentRows[0];
+      if (!student) {
+        return res.status(404).json({ error: 'Selected student account not found' });
+      }
+      if (student.college_id !== team.college_id) {
+        return res.status(403).json({ error: 'Selected student belongs to a different college' });
+      }
+      const { rows: activeRows } = await query(
+        `SELECT t.name AS team_name, s.name AS sport_name
+         FROM team_members tm
+         JOIN teams t ON t.id = tm.team_id
+         JOIN sports s ON s.id = t.sport_id
+         WHERE tm.user_id = $1 AND tm.status = 'active'
+         LIMIT 1`,
+        [student.id]
+      );
+      if (activeRows[0]) {
+        return res.status(409).json({
+          error: `${student.full_name} is already assigned to ${activeRows[0].sport_name} (${activeRows[0].team_name}).`,
+        });
+      }
+      resolvedName = student.full_name;
+      resolvedStudentId = student.student_id;
+    }
+
     const { rows } = await query(
-      `INSERT INTO team_members (team_id, player_name, student_id, jersey_number, position)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO team_members (team_id, user_id, player_name, student_id, jersey_number, position, assigned_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [team.id, data.player_name.trim(), data.student_id || null, data.jersey_number || null, data.position || null]
+      [
+        team.id,
+        resolvedUserId,
+        resolvedName,
+        resolvedStudentId,
+        data.jersey_number?.trim() || null,
+        data.position?.trim() || null,
+        req.user.id,
+      ]
     );
     res.status(201).json({ member: rows[0] });
   } catch (err) {
@@ -295,6 +335,10 @@ router.delete('/:id/members/:memberId', authenticate, authorize('college_admin',
 
     if (req.user.role === 'college_admin' && req.user.college_id !== team.college_id) {
       return res.status(403).json({ error: 'College admins can only edit rosters in their own college' });
+    }
+
+    if (req.user.role === 'college_admin' && team.status === 'approved') {
+      return res.status(403).json({ error: 'Approved lineups are locked. Contact Super Admin to make changes.' });
     }
 
     const { rowCount } = await query('DELETE FROM team_members WHERE id = $1 AND team_id = $2', [

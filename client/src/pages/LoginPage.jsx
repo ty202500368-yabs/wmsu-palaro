@@ -116,9 +116,14 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Password
+                </label>
+                <Link to="/forgot-password" className="text-xs font-semibold text-crimson-800 hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" aria-hidden="true" />
                 <input
@@ -152,7 +157,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-4 text-xs text-slate-500">
-            Forgot your password? Contact your College Sports Coordinator or the WMSU Palaro Admin for a temporary password reset.
+            Can&apos;t access your email? Contact your College Sports Coordinator or the WMSU Palaro Admin for a temporary password reset.
           </p>
 
           <div className="mt-6 pt-5 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-slate-600">

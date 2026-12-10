@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Calendar, Clock, MapPin, RotateCcw, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calendar, Clock, GitBranch, MapPin, RotateCcw, Search } from 'lucide-react';
 import { api } from '../api/client';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
@@ -16,16 +17,14 @@ export default function SchedulesPage() {
   const [matches, setMatches] = useState([]);
   const [sports, setSports] = useState([]);
   const [colleges, setColleges] = useState([]);
-  const [venues, setVenues] = useState([]);
-  const [filters, setFilters] = useState({ sport_id: '', status: '', college_id: '', venue_id: '', q: '' });
+  const [filters, setFilters] = useState({ sport_id: '', status: '', college_id: '', venue: '', q: '' });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([api.get('/sports'), api.get('/colleges'), api.get('/venues')])
-      .then(([s, c, v]) => {
+    Promise.all([api.get('/sports'), api.get('/colleges')])
+      .then(([s, c]) => {
         setSports(s.sports || []);
         setColleges(c.colleges || []);
-        setVenues(v.venues || []);
       })
       .catch(() => {});
   }, []);
@@ -36,7 +35,7 @@ export default function SchedulesPage() {
     if (filters.sport_id) params.set('sport_id', filters.sport_id);
     if (filters.status) params.set('status', filters.status);
     if (filters.college_id) params.set('college_id', filters.college_id);
-    if (filters.venue_id) params.set('venue_id', filters.venue_id);
+    if (filters.venue) params.set('venue', filters.venue);
     if (filters.q) params.set('q', filters.q);
 
     api
@@ -47,11 +46,11 @@ export default function SchedulesPage() {
   }, [filters]);
 
   const hasActiveFilters = Boolean(
-    filters.sport_id || filters.status || filters.college_id || filters.venue_id || filters.q
+    filters.sport_id || filters.status || filters.college_id || filters.venue || filters.q
   );
 
   function resetFilters() {
-    setFilters({ sport_id: '', status: '', college_id: '', venue_id: '', q: '' });
+    setFilters({ sport_id: '', status: '', college_id: '', venue: '', q: '' });
   }
 
   return (
@@ -61,21 +60,29 @@ export default function SchedulesPage() {
         title="Match Schedules & Results"
         description="Filter by sport, college contingent, court venue, or live match status."
         actions={
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by match status">
-            {STATUS_FILTERS.map((item) => (
-              <button
-                key={item.value || 'all'}
-                type="button"
-                onClick={() => setFilters((prev) => ({ ...prev, status: item.value }))}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                  filters.status === item.value
-                    ? 'bg-crimson-800 text-white border-crimson-800'
-                    : 'bg-white text-slate-600 border-stone-200 hover:bg-stone-50'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by match status">
+              {STATUS_FILTERS.map((item) => (
+                <button
+                  key={item.value || 'all'}
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, status: item.value }))}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    filters.status === item.value
+                      ? 'bg-crimson-800 text-white border-crimson-800'
+                      : 'bg-white text-slate-600 border-stone-200 hover:bg-stone-50'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <Link
+              to={filters.sport_id ? `/brackets?sport_id=${filters.sport_id}` : '/brackets'}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-crimson-800 text-white hover:bg-crimson-700 transition"
+            >
+              <GitBranch className="w-3.5 h-3.5" /> View Bracket Tree
+            </Link>
           </div>
         }
       >
@@ -113,19 +120,16 @@ export default function SchedulesPage() {
             ))}
           </select>
           <div className="flex gap-2">
-            <select
-              aria-label="Filter by venue"
-              value={filters.venue_id}
-              onChange={(e) => setFilters({ ...filters, venue_id: e.target.value })}
-              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
-            >
-              <option value="">All Venues &amp; Courts</option>
-              {venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}{v.court_name ? ` · ${v.court_name}` : ''}
-                </option>
-              ))}
-            </select>
+            <div className="relative flex-1 min-w-0">
+              <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
+              <input
+                aria-label="Filter by venue and court"
+                value={filters.venue}
+                onChange={(e) => setFilters({ ...filters, venue: e.target.value })}
+                placeholder="Venue & court..."
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800"
+              />
+            </div>
             {hasActiveFilters && (
               <button
                 type="button"

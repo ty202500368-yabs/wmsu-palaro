@@ -2,6 +2,51 @@ import { z } from 'zod';
 
 export const ALLOWED_YEAR_LEVELS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 
+export const STUDENT_ID_REGEX = /^\d{4}-\d{5}$/;
+export const NAME_LETTERS_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ]+)*$/;
+export const MIDDLE_INITIAL_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ]{1,3}$/;
+export const FULL_NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ.\s]+$/;
+export const ALLOWED_SUFFIXES = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+
+export const studentIdSchema = z
+  .string()
+  .trim()
+  .regex(STUDENT_ID_REGEX, 'Student ID must contain numbers only in YYYY-NNNNN format (e.g., 2024-00457)');
+
+export function parseStudentId(value) {
+  return studentIdSchema.parse(value);
+}
+
+export const personNamePartSchema = (label) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${label} is required`)
+    .max(60, `${label} must be at most 60 characters`)
+    .regex(NAME_LETTERS_REGEX, `${label} must contain letters only (no numbers or special characters)`);
+
+export const middleInitialSchema = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim().replace(/\.+$/, '') : v),
+  z
+    .union([
+      z.literal(''),
+      z.string().regex(MIDDLE_INITIAL_REGEX, 'Middle initial must contain letters only (up to 3 letters)'),
+    ])
+    .optional()
+);
+
+export const suffixSchema = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim() : v),
+  z.union([z.literal(''), z.enum(ALLOWED_SUFFIXES)]).optional()
+);
+
+export const fullNameLettersSchema = z
+  .string()
+  .trim()
+  .min(2, 'Full name must be at least 2 characters')
+  .max(150, 'Full name must be at most 150 characters')
+  .regex(FULL_NAME_REGEX, 'Full name must contain letters only (no numbers or special characters)');
+
 export const EDITABLE_PROFILE_FIELDS = [
   'full_name',
   'course_program',

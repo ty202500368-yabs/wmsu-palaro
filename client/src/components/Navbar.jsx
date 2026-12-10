@@ -61,12 +61,10 @@ export default function Navbar() {
           </Link>
 
           <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1">
-            <NavLink to="/news" className={linkClass}>News</NavLink>
-            <NavLink to="/brackets" className={linkClass}>Events</NavLink>
             <NavLink to="/schedules" className={linkClass}>Schedule</NavLink>
             <NavLink to="/medal-tally" className={linkClass}>Medal Tally</NavLink>
-            <NavLink to="/teams" className={linkClass}>Teams</NavLink>
-            {user && <NavLink to="/tryouts" className={linkClass}>Tryouts</NavLink>}
+            {user && <NavLink to="/news" className={linkClass}>News</NavLink>}
+            {user && <NavLink to="/lineups" className={linkClass}>Lineups</NavLink>}
             {user?.role === 'student' && <NavLink to="/profile" className={linkClass}>My Profile</NavLink>}
             {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
               <NavLink to="/admin" className={linkClass}>Admin</NavLink>
@@ -134,12 +132,10 @@ export default function Navbar() {
       {open && (
         <div className="lg:hidden border-t border-stone-200 px-4 py-3 space-y-1 bg-white">
           <NavLink to="/" end className={mobileLinkClass} onClick={() => setOpen(false)}>Overview</NavLink>
-          <NavLink to="/news" className={mobileLinkClass} onClick={() => setOpen(false)}>News</NavLink>
-          <NavLink to="/brackets" className={mobileLinkClass} onClick={() => setOpen(false)}>Events</NavLink>
           <NavLink to="/schedules" className={mobileLinkClass} onClick={() => setOpen(false)}>Schedule</NavLink>
           <NavLink to="/medal-tally" className={mobileLinkClass} onClick={() => setOpen(false)}>Medal Tally</NavLink>
-          <NavLink to="/teams" className={mobileLinkClass} onClick={() => setOpen(false)}>Teams</NavLink>
-          {user && <NavLink to="/tryouts" className={mobileLinkClass} onClick={() => setOpen(false)}>Tryouts</NavLink>}
+          {user && <NavLink to="/news" className={mobileLinkClass} onClick={() => setOpen(false)}>News &amp; Announcements</NavLink>}
+          {user && <NavLink to="/lineups" className={mobileLinkClass} onClick={() => setOpen(false)}>Lineups</NavLink>}
           {user?.role === 'student' && (
             <NavLink to="/profile" className={mobileLinkClass} onClick={() => setOpen(false)}>My Profile</NavLink>
           )}

@@ -12,10 +12,9 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
   const [appFilter, setAppFilter] = useState({ q: '', status: '' });
 
   const [newTryout, setNewTryout] = useState({
-    title: '',
     sport_id: '',
     college_id: '',
-    venue_id: '',
+    venue: '',
     tryout_date: '',
     tryout_time: '',
     application_deadline: '',
@@ -76,7 +75,8 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
         ...newTryout,
         sport_id: Number(newTryout.sport_id),
         college_id: isSuperAdmin && newTryout.college_id ? Number(newTryout.college_id) : undefined,
-        venue_id: newTryout.venue_id ? Number(newTryout.venue_id) : null,
+        venue_id: null,
+        venue: newTryout.venue.trim() || null,
         application_deadline: newTryout.application_deadline
           ? new Date(newTryout.application_deadline).toISOString()
           : null,
@@ -84,7 +84,7 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
       });
       setNewTryout((prev) => ({
         ...prev,
-        title: '',
+        venue: '',
         application_deadline: '',
         description: '',
         eligibility_requirements: '',
@@ -103,10 +103,10 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
     onError('');
     try {
       await api.patch(`/tryouts/${editingTryout.id}`, {
-        title: editingTryout.title,
         sport_id: Number(editingTryout.sport_id),
         college_id: isSuperAdmin && editingTryout.college_id ? Number(editingTryout.college_id) : undefined,
-        venue_id: editingTryout.venue_id ? Number(editingTryout.venue_id) : null,
+        venue_id: null,
+        venue: editingTryout.venue?.trim() || null,
         tryout_date: editingTryout.tryout_date || null,
         tryout_time: editingTryout.tryout_time || null,
         application_deadline: editingTryout.application_deadline
@@ -259,13 +259,6 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
             <Plus className="w-4 h-4 text-crimson-800" /> Create Tryout Event
           </h2>
-          <input
-            required
-            placeholder="Tryout Title (e.g. CCS Basketball Men Tryouts)"
-            value={newTryout.title}
-            onChange={(e) => setNewTryout({ ...newTryout, title: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-          />
           {isSuperAdmin && (
             <select
               required
@@ -292,16 +285,14 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
               ))
             )}
           </select>
-          <select
-            value={newTryout.venue_id}
-            onChange={(e) => setNewTryout({ ...newTryout, venue_id: e.target.value })}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-          >
-            <option value="">Venue TBA</option>
-            {venues.filter((v) => v.status === 'active').map((v) => (
-              <option key={v.id} value={v.id}>{v.name}{v.court_name ? ` · ${v.court_name}` : ''}</option>
-            ))}
-          </select>
+          <input
+            type="text"
+            maxLength={150}
+            placeholder="Venue (e.g. WMSU Gymnasium, Main Court)"
+            value={newTryout.venue}
+            onChange={(e) => setNewTryout({ ...newTryout, venue: e.target.value })}
+            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+          />
           <div className="grid grid-cols-2 gap-2">
             <input
               type="date"
@@ -404,7 +395,7 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
                         ...t,
                         sport_id: String(t.sport_id),
                         college_id: String(t.college_id),
-                        venue_id: t.venue_id ? String(t.venue_id) : '',
+                        venue: t.venue || '',
                         tryout_date: t.tryout_date ? String(t.tryout_date).slice(0, 10) : '',
                         application_deadline: t.application_deadline ? String(t.application_deadline).slice(0, 16) : '',
                       })
@@ -751,13 +742,6 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleSaveTryoutEdit} className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-slate-900">Edit Tryout Event</h3>
-            <input
-              required
-              value={editingTryout.title}
-              onChange={(e) => setEditingTryout({ ...editingTryout, title: e.target.value })}
-              placeholder="Tryout Title"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-            />
             {isSuperAdmin && (
               <select
                 required
@@ -781,16 +765,14 @@ export default function TryoutAdminSection({ isSuperAdmin, sports, venues, colle
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
-              <select
-                value={editingTryout.venue_id}
-                onChange={(e) => setEditingTryout({ ...editingTryout, venue_id: e.target.value })}
-                className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-              >
-                <option value="">Venue TBA</option>
-                {venues.filter((v) => v.status === 'active').map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}{v.court_name ? ` · ${v.court_name}` : ''}</option>
-                ))}
-              </select>
+              <input
+                type="text"
+                maxLength={150}
+                placeholder="Venue (e.g. WMSU Gymnasium)"
+                value={editingTryout.venue || ''}
+                onChange={(e) => setEditingTryout({ ...editingTryout, venue: e.target.value })}
+                className="px-3 py-2 text-sm rounded-lg border border-slate-300"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <input

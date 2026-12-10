@@ -8,7 +8,7 @@ const router = Router();
 const sportSchema = z.object({
   name: z.string().min(2).max(150),
   category: z.string().min(2).max(100),
-  format: z.enum(['single_elimination', 'double_elimination', 'round_robin']).default('single_elimination'),
+  format: z.enum(['single_elimination', 'double_elimination', 'round_robin', 'group_stage']).default('single_elimination'),
   min_players: z.number().int().min(1).default(1),
   max_players: z.number().int().min(1).default(15),
   status: z.enum(['upcoming', 'ongoing', 'completed']).default('upcoming'),

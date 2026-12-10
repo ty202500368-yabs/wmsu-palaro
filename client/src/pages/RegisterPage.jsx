@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,6 +15,30 @@ import {
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
+const STUDENT_ID_REGEX = /^\d{4}-\d{5}$/;
+const NAME_LETTERS_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ]+)*$/;
+const MIDDLE_INITIAL_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ]{1,3}$/;
+const SUFFIX_OPTIONS = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+
+function formatStudentIdInput(rawValue, prevValue) {
+  const digits = rawValue.replace(/\D/g, '').slice(0, 9);
+  if (digits.length > 4) {
+    return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  }
+  if (digits.length === 4 && rawValue.endsWith('-') && rawValue.length > prevValue.length) {
+    return `${digits}-`;
+  }
+  return digits;
+}
+
+function sanitizeNameInput(value) {
+  return value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s]/g, '').replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+}
+
+function sanitizeMiddleInitial(value) {
+  return value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().slice(0, 3);
+}
+
 export default function RegisterPage() {
   const { register } = useAuth();
   const [colleges, setColleges] = useState([]);
@@ -23,6 +47,7 @@ export default function RegisterPage() {
     last_name: '',
     first_name: '',
     middle_initial: '',
+    suffix: '',
     email: '',
     password: '',
     college_id: '',
@@ -30,6 +55,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [hasScrolledTerms, setHasScrolledTerms] = useState(false);
+  const termsScrollRef = useRef(null);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -46,25 +73,74 @@ export default function RegisterPage() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!showTermsModal) return;
+    if (acceptedTerms) {
+      setHasScrolledTerms(true);
+      return;
+    }
+    setHasScrolledTerms(false);
+    const frame = requestAnimationFrame(() => {
+      const el = termsScrollRef.current;
+      if (el && el.scrollHeight <= el.clientHeight + 4) {
+        setHasScrolledTerms(true);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showTermsModal, acceptedTerms]);
+
+  function handleTermsScroll(e) {
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 12) {
+      setHasScrolledTerms(true);
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+
+    const normalizedStudentId = form.student_id.trim();
+    if (!STUDENT_ID_REGEX.test(normalizedStudentId)) {
+      setError('Student ID must contain numbers only in YYYY-NNNNN format (e.g., 2024-00457).');
+      return;
+    }
+
+    const lastName = form.last_name.trim();
+    const firstName = form.first_name.trim();
+    const middleInitial = form.middle_initial.trim();
+
+    if (!NAME_LETTERS_REGEX.test(lastName)) {
+      setError('Last Name must contain letters only (no numbers or special characters).');
+      return;
+    }
+    if (!NAME_LETTERS_REGEX.test(firstName)) {
+      setError('First Name must contain letters only (no numbers or special characters).');
+      return;
+    }
+    if (middleInitial && !MIDDLE_INITIAL_REGEX.test(middleInitial)) {
+      setError('Middle Initial must contain letters only.');
+      return;
+    }
+
+    if (!acceptedTerms) {
+      setError('Please read through the Terms & Agreement and Data Privacy Policy before submitting.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const mi = form.middle_initial.trim().replace(/\.+$/, '');
-      const full_name = [form.first_name.trim(), mi ? `${mi}.` : '', form.last_name.trim()]
+      const full_name = [firstName, middleInitial ? `${middleInitial}.` : '', lastName, form.suffix]
         .filter(Boolean)
         .join(' ');
 
-      if (!acceptedTerms) {
-        setError('Please read and accept the Terms and Agreement before submitting.');
-        setSubmitting(false);
-        return;
-      }
-
       const res = await register({
-        student_id: form.student_id,
+        student_id: normalizedStudentId,
+        first_name: firstName,
+        last_name: lastName,
+        middle_initial: middleInitial,
+        suffix: form.suffix,
         full_name,
         email: form.email,
         password: form.password,
@@ -76,12 +152,14 @@ export default function RegisterPage() {
           'Registration submitted! Please wait for your College Admin or Super Admin to approve your account.'
       );
       setAcceptedTerms(false);
+      setHasScrolledTerms(false);
       setForm((prev) => ({
         ...prev,
         student_id: '',
         last_name: '',
         first_name: '',
         middle_initial: '',
+        suffix: '',
         email: '',
         password: '',
       }));
@@ -180,13 +258,24 @@ export default function RegisterPage() {
                     <IdCard className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" aria-hidden="true" />
                     <input
                       id="reg-student-id"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="\d{4}-\d{5}"
+                      title="Enter numbers only in YYYY-NNNNN format (e.g., 2024-00457)"
                       required
                       value={form.student_id}
-                      onChange={(e) => setForm({ ...form, student_id: e.target.value })}
-                      placeholder="2024-00123"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          student_id: formatStudentIdInput(e.target.value, prev.student_id),
+                        }))
+                      }
+                      placeholder="2024-00457"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
                     />
                   </div>
+                  <p className="mt-1 text-[11px] text-slate-500">Numbers only: YYYY-NNNNN (e.g., 2024-00457)</p>
                 </div>
 
                 <div>
@@ -212,8 +301,8 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-                <div className="sm:col-span-5">
+              <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 sm:gap-4">
+                <div className="col-span-2 sm:col-span-4">
                   <label htmlFor="reg-last-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                     Last Name
                   </label>
@@ -221,41 +310,69 @@ export default function RegisterPage() {
                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" aria-hidden="true" />
                     <input
                       id="reg-last-name"
+                      type="text"
                       required
+                      maxLength={60}
+                      pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+(\s+[A-Za-zÀ-ÖØ-öø-ÿ]+)*"
+                      title="Letters only (no numbers or special characters)"
                       value={form.last_name}
-                      onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                      onChange={(e) => setForm({ ...form, last_name: sanitizeNameInput(e.target.value) })}
                       placeholder="Dela Cruz"
                       className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
                     />
                   </div>
                 </div>
 
-                <div className="sm:col-span-5">
+                <div className="col-span-2 sm:col-span-4">
                   <label htmlFor="reg-first-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                     First Name
                   </label>
                   <input
                     id="reg-first-name"
+                    type="text"
                     required
+                    maxLength={60}
+                    pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+(\s+[A-Za-zÀ-ÖØ-öø-ÿ]+)*"
+                    title="Letters only (no numbers or special characters)"
                     value={form.first_name}
-                    onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                    onChange={(e) => setForm({ ...form, first_name: sanitizeNameInput(e.target.value) })}
                     placeholder="Juan"
                     className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="col-span-1 sm:col-span-2">
                   <label htmlFor="reg-mi" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
                     M.I.
                   </label>
                   <input
                     id="reg-mi"
-                    maxLength={5}
+                    type="text"
+                    maxLength={3}
+                    pattern="[A-Za-zÀ-ÖØ-öø-ÿ]{1,3}"
+                    title="Letters only (up to 3 letters)"
                     value={form.middle_initial}
-                    onChange={(e) => setForm({ ...form, middle_initial: e.target.value })}
+                    onChange={(e) => setForm({ ...form, middle_initial: sanitizeMiddleInitial(e.target.value) })}
                     placeholder="Opt."
                     className="w-full px-3 py-2.5 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
                   />
+                </div>
+
+                <div className="col-span-1 sm:col-span-2">
+                  <label htmlFor="reg-suffix" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Suffix
+                  </label>
+                  <select
+                    id="reg-suffix"
+                    value={form.suffix}
+                    onChange={(e) => setForm({ ...form, suffix: e.target.value })}
+                    className="w-full px-2.5 py-2.5 text-sm rounded-lg border border-stone-300 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-crimson-800/20 focus:border-crimson-800 transition"
+                  >
+                    <option value="">None</option>
+                    {SUFFIX_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -304,25 +421,48 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 pt-1">
-                <input
-                  id="reg-terms"
-                  type="checkbox"
-                  checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-crimson-800 focus:ring-crimson-800"
-                />
-                <label htmlFor="reg-terms" className="text-xs text-slate-600 leading-relaxed">
-                  I have read and agree to the{' '}
-                  <button
-                    type="button"
-                    onClick={() => setShowTermsModal(true)}
-                    className="text-crimson-800 font-semibold hover:underline"
+              <div
+                className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 transition ${
+                  acceptedTerms
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-stone-50/70 border-stone-200'
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                      acceptedTerms
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-white border-stone-300 text-transparent'
+                    }`}
                   >
-                    WMSU Palaro Terms &amp; Agreement and Data Privacy Policy
-                  </button>
-                  .
-                </label>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="text-xs leading-relaxed">
+                    {acceptedTerms ? (
+                      <span className="text-emerald-800 font-medium">
+                        You have read and agreed to the WMSU Palaro Terms &amp; Agreement and Data Privacy Policy.
+                      </span>
+                    ) : (
+                      <span className="text-slate-600">
+                        You must read and scroll through the{' '}
+                        <span className="font-semibold text-slate-800">
+                          Terms &amp; Agreement and Data Privacy Policy
+                        </span>{' '}
+                        before registering.
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTermsModal(true)}
+                  className="shrink-0 px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-crimson-800 hover:bg-stone-50 transition"
+                >
+                  {acceptedTerms ? 'Review' : 'Read Terms'}
+                </button>
               </div>
 
               <button
@@ -338,7 +478,7 @@ export default function RegisterPage() {
 
           {showTermsModal && (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
                 <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-3">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-widest text-crimson-800">
@@ -351,13 +491,20 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowTermsModal(false)}
+                    aria-label="Close terms dialog"
                     className="text-slate-400 hover:text-slate-700 font-bold"
                   >
                     ✕
                   </button>
                 </div>
 
-                <div className="space-y-3 text-xs text-slate-600 leading-relaxed">
+                <div
+                  ref={termsScrollRef}
+                  onScroll={handleTermsScroll}
+                  tabIndex={0}
+                  aria-label="Terms and Agreement content"
+                  className="max-h-60 overflow-y-auto rounded-xl border border-stone-200 bg-stone-50/50 p-4 space-y-3.5 text-xs text-slate-600 leading-relaxed"
+                >
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm mb-1">1. Student Eligibility &amp; Verification</h3>
                     <p>
@@ -384,24 +531,32 @@ export default function RegisterPage() {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-3 border-t border-stone-100">
-                  <button
-                    type="button"
-                    onClick={() => setShowTermsModal(false)}
-                    className="px-4 py-2 text-xs font-semibold rounded-lg border border-stone-300 text-slate-700 hover:bg-stone-50"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAcceptedTerms(true);
-                      setShowTermsModal(false);
-                    }}
-                    className="px-4 py-2 text-xs font-semibold rounded-lg bg-crimson-800 text-white hover:bg-crimson-700"
-                  >
-                    I Agree &amp; Close
-                  </button>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-stone-100">
+                  <span className={`text-[11px] font-medium ${hasScrolledTerms ? 'text-emerald-700' : 'text-amber-700'}`}>
+                    {hasScrolledTerms
+                      ? 'Finished reading — you may now agree and continue.'
+                      : 'Scroll to the bottom to finish reading.'}
+                  </span>
+                  <div className="flex justify-end gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowTermsModal(false)}
+                      className="px-4 py-2 text-xs font-semibold rounded-lg border border-stone-300 text-slate-700 hover:bg-stone-50"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!hasScrolledTerms}
+                      onClick={() => {
+                        setAcceptedTerms(true);
+                        setShowTermsModal(false);
+                      }}
+                      className="px-4 py-2 text-xs font-semibold rounded-lg bg-crimson-800 text-white hover:bg-crimson-700 disabled:opacity-45 disabled:cursor-not-allowed transition"
+                    >
+                      I Agree &amp; Close
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

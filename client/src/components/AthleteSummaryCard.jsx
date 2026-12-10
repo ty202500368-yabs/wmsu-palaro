@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, ClipboardList, History, ShieldAlert, Users } from 'lucide-react';
+import { Award, History, Users } from 'lucide-react';
 import { api } from '../api/client';
 import CorUploader from './CorUploader';
 import StatusBadge from './StatusBadge';
@@ -54,16 +54,12 @@ export default function AthleteSummaryCard({ user, onCorUpdated }) {
             <Award className="w-4 h-4 text-crimson-800" /> Student Athlete Summary
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            COR verification, official sport assignment, team rosters, and tryout activity.
+            COR verification, official sport assignment, and college team rosters.
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs font-semibold">
-          <Link to="/tryouts" className="text-crimson-800 hover:text-crimson-700 underline-offset-2 hover:underline">
-            Go to Tryouts
-          </Link>
-          <span className="text-stone-300">·</span>
-          <Link to="/teams" className="text-crimson-800 hover:text-crimson-700 underline-offset-2 hover:underline">
-            View Teams
+          <Link to="/lineups" className="text-crimson-800 hover:text-crimson-700 underline-offset-2 hover:underline">
+            View College Lineups
           </Link>
         </div>
       </div>
@@ -75,15 +71,6 @@ export default function AthleteSummaryCard({ user, onCorUpdated }) {
         onUploaded={onCorUpdated}
         className="rounded-lg border border-stone-200 bg-stone-50/70 p-4"
       />
-
-      {user?.requires_tryout_auth && (
-        <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
-          <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-          <span>
-            Your previous sport assignment was released. Obtain College Admin tryout authorization before applying for a new sport tryout.
-          </span>
-        </div>
-      )}
 
       {summaryError ? (
         <div role="alert" className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center justify-between gap-3">
@@ -130,10 +117,10 @@ export default function AthleteSummaryCard({ user, onCorUpdated }) {
               <div className="rounded-lg border border-dashed border-stone-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-slate-600">
                 <span>You do not have an active official sport assignment yet.</span>
                 <Link
-                  to="/tryouts"
+                  to="/lineups"
                   className="text-xs font-semibold text-crimson-800 hover:text-crimson-700 whitespace-nowrap"
                 >
-                  Browse Tryouts →
+                  View College Lineups →
                 </Link>
               </div>
             )}
@@ -145,8 +132,8 @@ export default function AthleteSummaryCard({ user, onCorUpdated }) {
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-crimson-800" /> Teams &amp; Rosters ({summary.teams.length})
               </h3>
-              <Link to="/teams" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700">
-                View Teams →
+              <Link to="/lineups" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700">
+                View Lineups →
               </Link>
             </div>
             {summary.teams.length > 0 ? (
@@ -178,44 +165,8 @@ export default function AthleteSummaryCard({ user, onCorUpdated }) {
             ) : (
               <div className="rounded-lg border border-dashed border-stone-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-slate-600">
                 <span>You haven&apos;t been assigned to an official college team yet.</span>
-                <Link to="/tryouts" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700 whitespace-nowrap">
-                  Apply for Tryouts →
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Tryout Applications */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <ClipboardList className="w-3.5 h-3.5 text-crimson-800" /> Recent Tryout Applications ({summary.tryout_applications.length})
-              </h3>
-              <Link to="/tryouts" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700">
-                View All Tryouts →
-              </Link>
-            </div>
-            {summary.tryout_applications.length > 0 ? (
-              <div className="divide-y divide-stone-100 rounded-lg border border-stone-200">
-                {summary.tryout_applications.map((app) => (
-                  <div key={app.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900">{app.tryout_title}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {app.sport_name} · {formatDate(app.tryout_date)}
-                        {app.venue ? ` · ${app.venue}` : ''}
-                        {app.total_score != null ? ` · Score: ${app.total_score}` : ''}
-                      </div>
-                    </div>
-                    <StatusBadge status={app.status} />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-stone-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-slate-600">
-                <span>You haven&apos;t applied to any sports tryouts yet.</span>
-                <Link to="/tryouts" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700 whitespace-nowrap">
-                  Explore Tryouts →
+                <Link to="/lineups" className="text-xs font-semibold text-crimson-800 hover:text-crimson-700 whitespace-nowrap">
+                  View College Lineups →
                 </Link>
               </div>
             )}

@@ -5,13 +5,14 @@ import { authenticate, authorize } from '../middleware/auth.js';
 import {
   computeEvaluationTotal,
   DEFAULT_EVALUATION_CRITERIA,
+  getTryoutVisibilityScope,
   validateTryoutEligibility,
 } from '../services/tryoutService.js';
 
 const router = Router();
 
 const tryoutSchema = z.object({
-  title: z.string().min(3).max(200),
+  title: z.string().trim().max(200).optional(),
   sport_id: z.number().int().positive(),
   college_id: z.number().int().positive().optional(),
   venue_id: z.number().int().positive().nullable().optional(),
@@ -44,13 +45,26 @@ router.get('/', authenticate, async (req, res, next) => {
     const conditions = [];
     const params = [];
 
-    if (req.user.role === 'student') {
-      conditions.push(`te.status IN ('published', 'open')`);
-    } else if (req.user.role === 'college_admin') {
-      params.push(req.user.college_id);
-      conditions.push(`te.college_id = $${params.length}`);
-    } else if (college_id) {
-      params.push(Number(college_id));
+    let userCollegeId = req.user.college_id;
+    if (req.user.role === 'student' || req.user.role === 'college_admin') {
+      const { rows: userRows } = await query('SELECT college_id FROM users WHERE id = $1', [req.user.id]);
+      userCollegeId = userRows[0]?.college_id ?? null;
+    }
+
+    const scope = getTryoutVisibilityScope({
+      role: req.user.role,
+      userCollegeId,
+      requestedCollegeId: college_id,
+    });
+    if (scope.empty) {
+      return res.json({ tryouts: [] });
+    }
+
+    if (scope.allowedStatuses) {
+      conditions.push(`te.status IN (${scope.allowedStatuses.map((s) => `'${s}'`).join(', ')})`);
+    }
+    if (scope.collegeId) {
+      params.push(scope.collegeId);
       conditions.push(`te.college_id = $${params.length}`);
     }
 
@@ -58,7 +72,7 @@ router.get('/', authenticate, async (req, res, next) => {
       params.push(Number(sport_id));
       conditions.push(`te.sport_id = $${params.length}`);
     }
-    if (status && req.user.role !== 'student') {
+    if (status && !scope.ignoreStatusFilter) {
       params.push(status);
       conditions.push(`te.status = $${params.length}`);
     }
@@ -98,8 +112,12 @@ router.post('/', authenticate, authorize('college_admin', 'super_admin'), async 
       req.user.role === 'super_admin' && data.college_id ? data.college_id : req.user.college_id;
     if (!collegeId) return res.status(400).json({ error: 'college_id is required' });
 
-    const { rows: sportRows } = await query('SELECT id, name, tryout_enabled FROM sports WHERE id = $1', [data.sport_id]);
+    const [{ rows: sportRows }, { rows: collegeRows }] = await Promise.all([
+      query('SELECT id, name, tryout_enabled FROM sports WHERE id = $1', [data.sport_id]),
+      query('SELECT id, code FROM colleges WHERE id = $1', [collegeId]),
+    ]);
     if (!sportRows[0]) return res.status(404).json({ error: 'Sport not found' });
+    if (!collegeRows[0]) return res.status(404).json({ error: 'College not found' });
     if (!sportRows[0].tryout_enabled) {
       return res.status(400).json({
         error: `Tryouts are currently disabled for ${sportRows[0].name} by the Super Admin.`,
@@ -108,6 +126,8 @@ router.post('/', authenticate, authorize('college_admin', 'super_admin'), async 
 
     const venueLabel = await resolveVenueLabel(data.venue_id, data.venue);
     const criteria = data.evaluation_criteria?.length ? data.evaluation_criteria : DEFAULT_EVALUATION_CRITERIA;
+    const generatedTitle = `${collegeRows[0].code} ${sportRows[0].name} Tryouts`;
+    const effectiveTitle = data.title?.trim() || generatedTitle;
 
     const { rows } = await query(
       `INSERT INTO tryout_events
@@ -117,7 +137,7 @@ router.post('/', authenticate, authorize('college_admin', 'super_admin'), async 
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
        RETURNING *`,
       [
-        data.title.trim(),
+        effectiveTitle,
         data.sport_id,
         collegeId,
         data.venue_id || null,
@@ -164,6 +184,17 @@ router.patch('/:id', authenticate, authorize('college_admin', 'super_admin'), as
     const effectiveCollegeId =
       req.user.role === 'super_admin' && data.college_id ? data.college_id : existing[0].college_id;
 
+    const { rows: collegeRows } = await query('SELECT code FROM colleges WHERE id = $1', [effectiveCollegeId]);
+    const generatedTitle = collegeRows[0]
+      ? `${collegeRows[0].code} ${sportRows[0].name} Tryouts`
+      : existing[0].title;
+    const effectiveTitle =
+      data.title !== undefined
+        ? data.title.trim() || generatedTitle
+        : data.sport_id || data.college_id
+          ? generatedTitle
+          : existing[0].title;
+
     const effectiveVenueId = data.venue_id !== undefined ? data.venue_id : existing[0].venue_id;
     const venueLabel = await resolveVenueLabel(
       effectiveVenueId,
@@ -191,7 +222,7 @@ router.patch('/:id', authenticate, authorize('college_admin', 'super_admin'), as
        WHERE id = $16
        RETURNING *`,
       [
-        data.title?.trim(),
+        effectiveTitle,
         data.sport_id,
         effectiveCollegeId,
         effectiveVenueId,

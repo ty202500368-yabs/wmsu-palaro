@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import {
   ALLOWED_YEAR_LEVELS,
   buildProfileUpdateQuery,
+  fullNameLettersSchema,
+  middleInitialSchema,
   parseAdminPasswordReset,
   parsePasswordChange,
   parseProfileUpdate,
+  parseStudentId,
+  personNamePartSchema,
+  suffixSchema,
 } from '../src/services/profileService.js';
 
 describe('profileService', () => {
@@ -127,5 +132,36 @@ describe('profileService', () => {
     assert.throws(() =>
       parseAdminPasswordReset({ new_password: 'TempPass123', confirm_password: 'Mismatch456' })
     );
+  });
+
+  it('validates student ID format (numbers only in YYYY-NNNNN format)', () => {
+    assert.equal(parseStudentId(' 2024-00457 '), '2024-00457');
+
+    assert.throws(() => parseStudentId('2024-0045A'));
+    assert.throws(() => parseStudentId('ABCD-00457'));
+    assert.throws(() => parseStudentId('2024@00457'));
+    assert.throws(() => parseStudentId('202400457'));
+    assert.throws(() => parseStudentId('2024-0045'));
+    assert.throws(() => parseStudentId('2024-004571'));
+  });
+
+  it('validates student name fields (alphabet only) and optional suffix', () => {
+    const firstSchema = personNamePartSchema('First name');
+    assert.equal(firstSchema.parse(' Juan Miguel '), 'Juan Miguel');
+    assert.equal(personNamePartSchema('Last name').parse('Peña'), 'Peña');
+    assert.throws(() => firstSchema.parse('Juan123'));
+    assert.throws(() => firstSchema.parse('Juan@!'));
+
+    assert.equal(middleInitialSchema.parse(' a. '), 'a');
+    assert.equal(middleInitialSchema.parse(''), '');
+    assert.throws(() => middleInitialSchema.parse('A1'));
+    assert.throws(() => middleInitialSchema.parse('A-'));
+
+    assert.equal(suffixSchema.parse('Jr.'), 'Jr.');
+    assert.equal(suffixSchema.parse(''), '');
+    assert.throws(() => suffixSchema.parse('Jr1'));
+
+    assert.equal(fullNameLettersSchema.parse('Juan A. Dela Cruz Jr.'), 'Juan A. Dela Cruz Jr.');
+    assert.throws(() => fullNameLettersSchema.parse('Juan 123'));
   });
 });

@@ -2,7 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool, query } from '../config/db.js';
 import { authenticate, authorize } from '../middleware/auth.js';
-import { buildRoundRobinMatches, buildSingleEliminationBracket } from '../services/bracketService.js';
+import {
+  buildFourGroupKnockout,
+  buildRoundRobinMatches,
+  buildSingleEliminationBracket,
+  shuffleArray,
+} from '../services/bracketService.js';
+import { computeStandings } from '../services/standingsService.js';
 
 const router = Router();
 
@@ -78,6 +84,37 @@ async function resolveAndValidateVenue({ venueId, fallbackVenue, scheduledAt, ex
         throw err;
       }
     }
+  } else if (venueLabel && venueLabel.toLowerCase() !== 'tba' && scheduledAt) {
+    const params = [venueLabel, scheduledAt];
+    let excludeClause = '';
+    if (excludeMatchId) {
+      params.push(excludeMatchId);
+      excludeClause = `AND m.id != $${params.length}`;
+    }
+    const { rows: conflicts } = await query(
+      `SELECT m.id, m.scheduled_at, s.name AS sport_name,
+              ta.name AS team_a_name, tb.name AS team_b_name
+       FROM matches m
+       JOIN sports s ON s.id = m.sport_id
+       LEFT JOIN teams ta ON ta.id = m.team_a_id
+       LEFT JOIN teams tb ON tb.id = m.team_b_id
+       WHERE LOWER(TRIM(m.venue)) = LOWER($1)
+         AND m.status != 'completed'
+         AND m.scheduled_at IS NOT NULL
+         AND ABS(EXTRACT(EPOCH FROM (m.scheduled_at - $2::timestamptz))) < 5400
+         ${excludeClause}
+       LIMIT 1`,
+      params
+    );
+    if (conflicts[0]) {
+      const c = conflicts[0];
+      const timeStr = new Date(c.scheduled_at).toLocaleString();
+      const err = new Error(
+        `Court conflict: ${venueLabel} is already booked for ${c.sport_name} (${c.team_a_name || 'TBD'} vs ${c.team_b_name || 'TBD'}) at ${timeStr} (within 90 mins).`
+      );
+      err.status = 409;
+      throw err;
+    }
   }
 
   return venueLabel;
@@ -91,7 +128,7 @@ const resultSchema = z.object({
 
 router.get('/', async (req, res, next) => {
   try {
-    const { sport_id, status, college_id, venue_id, q, date } = req.query;
+    const { sport_id, status, college_id, venue_id, venue, q, date } = req.query;
     const conditions = [];
     const params = [];
 
@@ -106,6 +143,10 @@ router.get('/', async (req, res, next) => {
     if (venue_id) {
       params.push(Number(venue_id));
       conditions.push(`m.venue_id = $${params.length}`);
+    }
+    if (venue) {
+      params.push(`%${venue.trim()}%`);
+      conditions.push(`m.venue ILIKE $${params.length}`);
     }
     if (college_id) {
       params.push(Number(college_id));
@@ -137,7 +178,11 @@ router.get('/', async (req, res, next) => {
        LEFT JOIN colleges cb ON cb.id = tb.college_id
        LEFT JOIN teams tw ON tw.id = m.winner_id
        ${whereClause}
-       ORDER BY m.round ASC, m.match_number ASC, m.scheduled_at ASC NULLS LAST`,
+       ORDER BY CASE WHEN m.stage = 'group' THEN 0 ELSE 1 END ASC,
+                m.group_name ASC NULLS LAST,
+                m.round ASC,
+                m.match_number ASC,
+                m.scheduled_at ASC NULLS LAST`,
       params
     );
 
@@ -147,19 +192,94 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+async function syncGroupWinnersToKnockout(client, sportId, { onlyCompletedGroups = true } = {}) {
+  const { rows: groupMatches } = await client.query(
+    `SELECT * FROM matches WHERE sport_id = $1 AND stage = 'group' ORDER BY group_name, round, match_number`,
+    [sportId]
+  );
+  if (groupMatches.length === 0) return { updated: 0 };
+
+  const { rows: teams } = await client.query(
+    `SELECT t.id, t.name, c.code AS college_code, c.name AS college_name
+     FROM teams t
+     JOIN colleges c ON c.id = t.college_id
+     WHERE t.sport_id = $1 AND t.status = 'approved'`,
+    [sportId]
+  );
+  const teamById = new Map(teams.map((t) => [t.id, t]));
+
+  const byGroup = new Map();
+  for (const m of groupMatches) {
+    if (!m.group_name) continue;
+    if (!byGroup.has(m.group_name)) byGroup.set(m.group_name, []);
+    byGroup.get(m.group_name).push(m);
+  }
+
+  const slotUpdates = new Map();
+  for (const [groupName, matchesInGroup] of byGroup.entries()) {
+    const allCompleted = matchesInGroup.every((m) => m.status === 'completed');
+    if (onlyCompletedGroups && !allCompleted) continue;
+
+    const groupTeamIds = new Set();
+    for (const m of matchesInGroup) {
+      if (m.team_a_id) groupTeamIds.add(m.team_a_id);
+      if (m.team_b_id) groupTeamIds.add(m.team_b_id);
+    }
+    const groupTeams = Array.from(groupTeamIds)
+      .map((id) => teamById.get(id))
+      .filter(Boolean);
+    const completed = matchesInGroup.filter((m) => m.status === 'completed');
+    const standings = computeStandings(groupTeams, completed);
+
+    slotUpdates.set(`${groupName} #1`, standings[0]?.team_id || null);
+    slotUpdates.set(`${groupName} #2`, standings[1]?.team_id || null);
+  }
+
+  if (slotUpdates.size === 0) return { updated: 0 };
+
+  const { rows: qfMatches } = await client.query(
+    `SELECT id, slot_a_label, slot_b_label
+     FROM matches
+     WHERE sport_id = $1 AND stage = 'knockout' AND round = 1`,
+    [sportId]
+  );
+
+  let updated = 0;
+  for (const qf of qfMatches) {
+    const nextA = qf.slot_a_label && slotUpdates.has(qf.slot_a_label) ? slotUpdates.get(qf.slot_a_label) : undefined;
+    const nextB = qf.slot_b_label && slotUpdates.has(qf.slot_b_label) ? slotUpdates.get(qf.slot_b_label) : undefined;
+    if (nextA === undefined && nextB === undefined) continue;
+
+    await client.query(
+      `UPDATE matches
+       SET team_a_id = COALESCE($1, team_a_id),
+           team_b_id = COALESCE($2, team_b_id)
+       WHERE id = $3`,
+      [nextA ?? null, nextB ?? null, qf.id]
+    );
+    updated += 1;
+  }
+
+  return { updated };
+}
+
 router.post('/generate-bracket', authenticate, authorize('super_admin'), async (req, res, next) => {
   const client = await pool.connect();
   try {
-    const { sport_id, overwrite } = z
+    const { sport_id, overwrite, randomize, format } = z
       .object({
         sport_id: z.number().int().positive(),
         overwrite: z.boolean().optional().default(true),
+        randomize: z.boolean().optional().default(true),
+        format: z.enum(['single_elimination', 'round_robin', 'group_stage']).optional(),
       })
       .parse(req.body);
 
     const { rows: sportRows } = await client.query('SELECT * FROM sports WHERE id = $1', [sport_id]);
     const sport = sportRows[0];
     if (!sport) return res.status(404).json({ error: 'Sport not found' });
+
+    const effectiveFormat = format || sport.format;
 
     const { rows: teams } = await client.query(
       "SELECT id FROM teams WHERE sport_id = $1 AND status = 'approved' ORDER BY id ASC",
@@ -168,29 +288,73 @@ router.post('/generate-bracket', authenticate, authorize('super_admin'), async (
     if (teams.length < 2) {
       return res.status(400).json({ error: 'At least 2 approved teams are required to generate a bracket' });
     }
+    if (effectiveFormat === 'group_stage' && teams.length < 8) {
+      return res.status(400).json({
+        error: '4-Group Stage + Bracket requires at least 8 approved teams (2 per group).',
+      });
+    }
+    if (effectiveFormat === 'double_elimination') {
+      return res.status(400).json({
+        error: 'Automatic bracket generation currently supports Single Elimination, Round Robin, and 4-Group Stage + Bracket.',
+      });
+    }
 
-    const teamIds = teams.map((t) => t.id);
+    const teamIds = randomize ? shuffleArray(teams.map((t) => t.id)) : teams.map((t) => t.id);
 
     await client.query('BEGIN');
+    if (format && format !== sport.format) {
+      await client.query('UPDATE sports SET format = $1 WHERE id = $2', [effectiveFormat, sport_id]);
+    }
     if (overwrite) {
       await client.query('DELETE FROM matches WHERE sport_id = $1', [sport_id]);
     }
 
-    if (sport.format === 'double_elimination') {
-      return res.status(400).json({
-        error: 'Automatic bracket generation currently supports Single Elimination and Round Robin only.',
-      });
-    }
-
     const createdMatches = [];
-    if (sport.format === 'round_robin') {
+    if (effectiveFormat === 'round_robin') {
       const fixtures = buildRoundRobinMatches(teamIds);
       for (const f of fixtures) {
         const { rows } = await client.query(
-          `INSERT INTO matches (sport_id, round, match_number, team_a_id, team_b_id, status)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+          `INSERT INTO matches (sport_id, stage, round, match_number, team_a_id, team_b_id, status)
+           VALUES ($1, 'knockout', $2, $3, $4, $5, $6) RETURNING *`,
           [sport_id, f.round, f.match_number, f.team_a_id, f.team_b_id, f.status]
         );
+        createdMatches.push(rows[0]);
+      }
+    } else if (effectiveFormat === 'group_stage') {
+      const { groupMatches, knockoutMatches } = buildFourGroupKnockout(teamIds);
+      for (const gm of groupMatches) {
+        const { rows } = await client.query(
+          `INSERT INTO matches (sport_id, stage, group_name, round, match_number, team_a_id, team_b_id, status)
+           VALUES ($1, 'group', $2, $3, $4, $5, $6, $7) RETURNING *`,
+          [sport_id, gm.group_name, gm.round, gm.match_number, gm.team_a_id, gm.team_b_id, gm.status]
+        );
+        createdMatches.push(rows[0]);
+      }
+
+      const keyToId = new Map();
+      const byRoundDesc = [...knockoutMatches].sort((a, b) => b.round - a.round || a.match_number - b.match_number);
+      for (const d of byRoundDesc) {
+        const nextMatchId = d.nextKey ? keyToId.get(d.nextKey) || null : null;
+        const { rows } = await client.query(
+          `INSERT INTO matches
+             (sport_id, stage, round, match_number, team_a_id, team_b_id, slot_a_label, slot_b_label, next_match_id, next_match_slot, status, winner_id)
+           VALUES ($1, 'knockout', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           RETURNING *`,
+          [
+            sport_id,
+            d.round,
+            d.match_number,
+            d.team_a_id,
+            d.team_b_id,
+            d.slot_a_label || null,
+            d.slot_b_label || null,
+            nextMatchId,
+            d.nextSlot,
+            d.status,
+            d.winner_id,
+          ]
+        );
+        keyToId.set(d.tempKey, rows[0].id);
         createdMatches.push(rows[0]);
       }
     } else {
@@ -203,8 +367,8 @@ router.post('/generate-bracket', authenticate, authorize('super_admin'), async (
         const nextMatchId = d.nextKey ? keyToId.get(d.nextKey) || null : null;
         const { rows } = await client.query(
           `INSERT INTO matches
-             (sport_id, round, match_number, team_a_id, team_b_id, next_match_id, next_match_slot, status, winner_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             (sport_id, stage, round, match_number, team_a_id, team_b_id, next_match_id, next_match_slot, status, winner_id)
+           VALUES ($1, 'knockout', $2, $3, $4, $5, $6, $7, $8, $9)
            RETURNING *`,
           [
             sport_id,
@@ -226,7 +390,23 @@ router.post('/generate-bracket', authenticate, authorize('super_admin'), async (
     await client.query("UPDATE sports SET status = 'ongoing' WHERE id = $1 AND status = 'upcoming'", [sport_id]);
     await client.query('COMMIT');
 
-    res.status(201).json({ matches: createdMatches, count: createdMatches.length });
+    res.status(201).json({ matches: createdMatches, count: createdMatches.length, format: effectiveFormat });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/advance-groups', authenticate, authorize('super_admin'), async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { sport_id } = z.object({ sport_id: z.number().int().positive() }).parse(req.body);
+    await client.query('BEGIN');
+    const result = await syncGroupWinnersToKnockout(client, sport_id, { onlyCompletedGroups: false });
+    await client.query('COMMIT');
+    res.json(result);
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);
@@ -338,10 +518,13 @@ router.patch('/:id/result', authenticate, authorize('super_admin'), async (req, 
       [data.score_a, data.score_b, winnerId, match.id]
     );
 
-    // Advance winner in elimination bracket if linked
+    // Advance winner in elimination bracket if linked, or auto-seed completed groups into Quarterfinals
     if (winnerId && match.next_match_id && match.next_match_slot) {
       const col = match.next_match_slot === 'A' ? 'team_a_id' : 'team_b_id';
       await client.query(`UPDATE matches SET ${col} = $1 WHERE id = $2`, [winnerId, match.next_match_id]);
+    }
+    if (match.stage === 'group') {
+      await syncGroupWinnersToKnockout(client, match.sport_id, { onlyCompletedGroups: true });
     }
 
     await client.query('COMMIT');

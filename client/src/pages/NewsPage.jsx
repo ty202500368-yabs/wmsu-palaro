@@ -57,12 +57,12 @@ export default function NewsPage() {
         }
         actions={
           <>
-            {user?.role === 'student' && (
+            {user && (
               <Link
-                to="/tryouts"
+                to="/lineups"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-crimson-800 text-white text-xs font-semibold hover:bg-crimson-700 transition"
               >
-                <ClipboardList className="w-3.5 h-3.5" /> Tryouts
+                <ClipboardList className="w-3.5 h-3.5" /> Lineups
               </Link>
             )}
             <Link

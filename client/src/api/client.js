@@ -15,7 +15,8 @@ export async function apiRequest(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const detailMsg = Array.isArray(data.details) && data.details[0]?.message ? data.details[0].message : null;
+    throw new Error(detailMsg || data.error || `Request failed (${res.status})`);
   }
   return data;
 }

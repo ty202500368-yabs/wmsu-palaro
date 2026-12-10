@@ -7,9 +7,14 @@ import { config } from '../config/env.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import {
   buildProfileUpdateQuery,
+  fullNameLettersSchema,
+  middleInitialSchema,
   parseAdminPasswordReset,
   parsePasswordChange,
   parseProfileUpdate,
+  personNamePartSchema,
+  studentIdSchema,
+  suffixSchema,
 } from '../services/profileService.js';
 import {
   AVATAR_ALLOWED_TYPES,
@@ -20,6 +25,18 @@ import {
   saveUploadedFile,
   validateUploadedBuffer,
 } from '../services/uploadService.js';
+import {
+  OTP_EXPIRY_MINUTES,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  forgotPasswordSchema,
+  generateNumericOtp,
+  hashOtp,
+  resetPasswordWithOtpSchema,
+  verifyOtpHash,
+  verifyResetOtpSchema,
+} from '../services/otpService.js';
+import { sendPasswordResetOtpEmail } from '../services/emailService.js';
 
 const router = Router();
 
@@ -43,8 +60,12 @@ async function fetchUserProfileById(userId) {
 }
 
 const registerSchema = z.object({
-  student_id: z.string().min(3).max(50),
-  full_name: z.string().min(2).max(150),
+  student_id: studentIdSchema,
+  first_name: personNamePartSchema('First name').optional(),
+  last_name: personNamePartSchema('Last name').optional(),
+  middle_initial: middleInitialSchema,
+  suffix: suffixSchema,
+  full_name: fullNameLettersSchema,
   email: z.string().email().max(150),
   password: z.string().min(6).max(100),
   college_id: z.number().int().positive(),
@@ -90,12 +111,23 @@ router.post('/register', async (req, res, next) => {
   try {
     const data = registerSchema.parse(req.body);
     const passwordHash = await bcrypt.hash(data.password, 10);
+    const normalizedFullName =
+      data.first_name && data.last_name
+        ? [
+            data.first_name.trim(),
+            data.middle_initial ? `${data.middle_initial.toUpperCase()}.` : '',
+            data.last_name.trim(),
+            data.suffix || '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : data.full_name.trim();
 
     const { rows } = await query(
       `INSERT INTO users (student_id, full_name, email, password_hash, role, status, college_id, terms_accepted_at)
        VALUES ($1, $2, $3, $4, 'student', 'pending', $5, NOW())
        RETURNING id, student_id, full_name, email, role, status, college_id, terms_accepted_at, created_at`,
-      [data.student_id.trim(), data.full_name.trim(), data.email.toLowerCase().trim(), passwordHash, data.college_id]
+      [data.student_id.trim(), normalizedFullName, data.email.toLowerCase().trim(), passwordHash, data.college_id]
     );
 
     res.status(201).json({
@@ -140,6 +172,168 @@ router.post('/login', async (req, res, next) => {
     res.json({ token, user: safeUser });
   } catch (err) {
     next(err);
+  }
+});
+
+// Public: request a 6-digit password reset OTP sent to the user's registered email
+router.post('/forgot-password', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { email } = forgotPasswordSchema.parse(req.body);
+    const { rows: userRows } = await client.query(
+      'SELECT id, full_name, email, status FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [email]
+    );
+    const account = userRows[0];
+
+    if (!account || account.status === 'rejected' || account.status === 'inactive') {
+      return res.json({
+        message: 'If an account with that email exists, a 6-digit verification code has been sent.',
+      });
+    }
+
+    const { rows: recentRows } = await client.query(
+      `SELECT id, created_at
+       FROM password_reset_otps
+       WHERE user_id = $1
+         AND used_at IS NULL
+         AND created_at > NOW() - ($2 * INTERVAL '1 second')
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [account.id, OTP_RESEND_COOLDOWN_SECONDS]
+    );
+    if (recentRows[0]) {
+      return res.status(429).json({
+        error: `Please wait ${OTP_RESEND_COOLDOWN_SECONDS} seconds before requesting another verification code.`,
+      });
+    }
+
+    const otp = generateNumericOtp();
+    const otpHash = hashOtp(account.id, otp, config.jwtSecret);
+
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE password_reset_otps SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+      [account.id]
+    );
+    await client.query(
+      `INSERT INTO password_reset_otps (user_id, email, otp_hash, max_attempts, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + ($5 * INTERVAL '1 minute'))`,
+      [account.id, account.email, otpHash, OTP_MAX_ATTEMPTS, OTP_EXPIRY_MINUTES]
+    );
+
+    const delivery = await sendPasswordResetOtpEmail({
+      to: account.email,
+      fullName: account.full_name,
+      otp,
+      expiresMinutes: OTP_EXPIRY_MINUTES,
+    });
+
+    await client.query('COMMIT');
+    res.json({
+      message: 'If an account with that email exists, a 6-digit verification code has been sent.',
+      ...(delivery.provider === 'dev_console' && !config.isProduction
+        ? { dev_otp: otp, dev_mode: true }
+        : {}),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+// Public: check whether a 6-digit reset OTP is valid before submitting new password
+router.post('/verify-reset-otp', async (req, res, next) => {
+  try {
+    const { email, otp } = verifyResetOtpSchema.parse(req.body);
+    const { rows: userRows } = await query(
+      'SELECT id, status FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [email]
+    );
+    const account = userRows[0];
+    if (!account || account.status === 'rejected' || account.status === 'inactive') {
+      return res.status(400).json({ error: 'Invalid or expired verification code.' });
+    }
+
+    const { rows: otpRows } = await query(
+      `SELECT id, otp_hash, attempts, max_attempts, expires_at
+       FROM password_reset_otps
+       WHERE user_id = $1 AND used_at IS NULL
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [account.id]
+    );
+    const otpRow = otpRows[0];
+    if (!otpRow || new Date(otpRow.expires_at) <= new Date() || otpRow.attempts >= otpRow.max_attempts) {
+      return res.status(400).json({ error: 'Invalid or expired verification code. Please request a new one.' });
+    }
+
+    const valid = verifyOtpHash(account.id, otp, otpRow.otp_hash, config.jwtSecret);
+    if (!valid) {
+      await query('UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = $1', [otpRow.id]);
+      return res.status(400).json({ error: 'Invalid verification code.' });
+    }
+
+    res.json({ valid: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public: verify OTP and reset password atomically
+router.post('/reset-password-otp', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { email, otp, new_password } = resetPasswordWithOtpSchema.parse(req.body);
+    await client.query('BEGIN');
+
+    const { rows: userRows } = await client.query(
+      'SELECT id, status FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1 FOR UPDATE',
+      [email]
+    );
+    const account = userRows[0];
+    if (!account || account.status === 'rejected' || account.status === 'inactive') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid or expired verification code.' });
+    }
+
+    const { rows: otpRows } = await client.query(
+      `SELECT id, otp_hash, attempts, max_attempts, expires_at
+       FROM password_reset_otps
+       WHERE user_id = $1 AND used_at IS NULL
+       ORDER BY created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [account.id]
+    );
+    const otpRow = otpRows[0];
+    if (!otpRow || new Date(otpRow.expires_at) <= new Date() || otpRow.attempts >= otpRow.max_attempts) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid or expired verification code. Please request a new one.' });
+    }
+
+    const valid = verifyOtpHash(account.id, otp, otpRow.otp_hash, config.jwtSecret);
+    if (!valid) {
+      await client.query('UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = $1', [otpRow.id]);
+      await client.query('COMMIT');
+      return res.status(400).json({ error: 'Invalid verification code.' });
+    }
+
+    const nextHash = await bcrypt.hash(new_password, 10);
+    await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [nextHash, account.id]);
+    await client.query('UPDATE password_reset_otps SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [
+      account.id,
+    ]);
+
+    await client.query('COMMIT');
+    res.json({ message: 'Password reset successful. You can now sign in with your new password.' });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client.release();
   }
 });
 

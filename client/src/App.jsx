@@ -5,13 +5,13 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import RegisterPage from './pages/RegisterPage';
 import SchedulesPage from './pages/SchedulesPage';
 import BracketsPage from './pages/BracketsPage';
 import TeamsPage from './pages/TeamsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import NewsPage from './pages/NewsPage';
-import TryoutsPage from './pages/TryoutsPage';
 import MedalTallyPage from './pages/MedalTallyPage';
 import ProfilePage from './pages/ProfilePage';
 
@@ -44,20 +44,14 @@ export default function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/schedules" element={<PageContainer><SchedulesPage /></PageContainer>} />
               <Route path="/brackets" element={<PageContainer><BracketsPage /></PageContainer>} />
               <Route path="/teams" element={<PageContainer><TeamsPage /></PageContainer>} />
+              <Route path="/lineups" element={<PageContainer><TeamsPage /></PageContainer>} />
               <Route path="/medal-tally" element={<PageContainer><MedalTallyPage /></PageContainer>} />
               <Route path="/news" element={<PageContainer><NewsPage /></PageContainer>} />
-              <Route
-                path="/tryouts"
-                element={
-                  <ProtectedRoute>
-                    <PageContainer><TryoutsPage /></PageContainer>
-                  </ProtectedRoute>
-                }
-              />
               <Route
                 path="/profile"
                 element={

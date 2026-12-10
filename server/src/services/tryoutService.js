@@ -68,3 +68,36 @@ export function validateTryoutEligibility({ student, tryout, activeAssignment, c
 
   return { eligible: true };
 }
+
+/**
+ * Resolves college and status visibility constraints when listing tryout events.
+ * Students may only view published/open tryouts organized by their own college.
+ */
+export function getTryoutVisibilityScope({ role, userCollegeId, requestedCollegeId }) {
+  if (role === 'student') {
+    if (!userCollegeId) return { empty: true };
+    return {
+      empty: false,
+      allowedStatuses: ['published', 'open'],
+      collegeId: Number(userCollegeId),
+      ignoreStatusFilter: true,
+    };
+  }
+
+  if (role === 'college_admin') {
+    if (!userCollegeId) return { empty: true };
+    return {
+      empty: false,
+      allowedStatuses: null,
+      collegeId: Number(userCollegeId),
+      ignoreStatusFilter: false,
+    };
+  }
+
+  return {
+    empty: false,
+    allowedStatuses: null,
+    collegeId: requestedCollegeId ? Number(requestedCollegeId) : null,
+    ignoreStatusFilter: false,
+  };
+}

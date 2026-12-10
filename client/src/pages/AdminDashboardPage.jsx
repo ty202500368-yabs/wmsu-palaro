@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react';
-import { Trophy, Users, Calendar, Plus, Trash2, Check, X, UserCheck, MapPin, Megaphone, Pin, Medal, KeyRound } from 'lucide-react';
+import {
+  Calendar,
+  Camera,
+  ClipboardList,
+  MapPin,
+  Medal,
+  Megaphone,
+  Pin,
+  Plus,
+  Trash2,
+  Trophy,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
-import TryoutAdminSection from '../components/TryoutAdminSection';
+import LineupsAdminSection from '../components/LineupsAdminSection';
 import HighlightsAdminSection from '../components/HighlightsAdminSection';
 import ResetUserPasswordModal from '../components/ResetUserPasswordModal';
+import AccountsAdminSection from '../components/AccountsAdminSection';
+import BracketView from '../components/BracketView';
 import PageHeader from '../components/PageHeader';
 
 export default function AdminDashboardPage() {
@@ -69,6 +84,9 @@ export default function AdminDashboardPage() {
   });
 
   const [bracketSportId, setBracketSportId] = useState('');
+  const [bracketFormat, setBracketFormat] = useState('group_stage');
+  const [randomizeDraw, setRandomizeDraw] = useState(true);
+  const [matchesSubView, setMatchesSubView] = useState('bracket');
   const [editingMatch, setEditingMatch] = useState(null);
   const [editingSport, setEditingSport] = useState(null);
 
@@ -100,6 +118,9 @@ export default function AdminDashboardPage() {
     }
     if (sRes.sports?.[0] && !bracketSportId) {
       setBracketSportId(String(sRes.sports[0].id));
+      if (sRes.sports[0].format && sRes.sports[0].format !== 'double_elimination') {
+        setBracketFormat(sRes.sports[0].format);
+      }
     }
     if (cRes.colleges?.[0] && !newAccount.college_id) {
       setNewAccount((prev) => ({ ...prev, college_id: String(cRes.colleges[0].id) }));
@@ -146,8 +167,10 @@ export default function AdminDashboardPage() {
       setNewAccount((prev) => ({ ...prev, student_id: '', full_name: '', email: '', password: '' }));
       setNotice('Account created and activated.');
       await refreshAll();
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     }
   }
 
@@ -224,23 +247,31 @@ export default function AdminDashboardPage() {
     }
   }
 
-  async function handleToggleTryouts(sport) {
+  async function handleGenerateBracket() {
+    if (!bracketSportId) return;
     setError('');
     try {
-      await api.patch(`/sports/${sport.id}`, { tryout_enabled: !sport.tryout_enabled });
-      setNotice(`Tryouts ${sport.tryout_enabled ? 'disabled' : 'enabled'} for ${sport.name}.`);
+      const res = await api.post('/matches/generate-bracket', {
+        sport_id: Number(bracketSportId),
+        randomize: randomizeDraw,
+        format: bracketFormat,
+      });
+      setMatchesSubView('bracket');
+      setNotice(`Generated ${res.count} matches.`);
       await refreshAll();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  async function handleGenerateBracket() {
+  async function handleAdvanceGroupWinners() {
     if (!bracketSportId) return;
     setError('');
     try {
-      const res = await api.post('/matches/generate-bracket', { sport_id: Number(bracketSportId) });
-      setNotice(`Generated ${res.count} matches.`);
+      const res = await api.post('/matches/advance-groups', {
+        sport_id: Number(bracketSportId),
+      });
+      setNotice(`Synced top 2 teams per group into Quarterfinals (${res.updated} matches updated).`);
       await refreshAll();
     } catch (err) {
       setError(err.message);
@@ -253,7 +284,8 @@ export default function AdminDashboardPage() {
     setError('');
     try {
       await api.patch(`/matches/${editingMatch.id}`, {
-        venue_id: editingMatch.venue_id ? Number(editingMatch.venue_id) : null,
+        venue_id: null,
+        venue: editingMatch.venue?.trim() || null,
         scheduled_at: editingMatch.scheduled_at ? new Date(editingMatch.scheduled_at).toISOString() : null,
         status: editingMatch.status,
         score_a: Number(editingMatch.score_a ?? 0),
@@ -417,6 +449,55 @@ export default function AdminDashboardPage() {
   }
 
   const pendingUsersCount = users.filter((u) => u.status === 'pending').length;
+  const pendingTeamsCount = teams.filter((t) => t.status === 'pending').length;
+
+  const primaryNav = [
+    { id: 'accounts', label: 'Accounts', icon: Users, badge: pendingUsersCount },
+    { id: 'teams', label: 'Official Lineups', icon: ClipboardList, badge: pendingTeamsCount },
+  ];
+
+  const superAdminNav = [
+    { id: 'sports', label: 'Sports & Events', icon: Trophy },
+    { id: 'matches', label: 'Brackets & Matches', icon: Calendar },
+    { id: 'venues', label: 'Venues & Courts', icon: MapPin },
+    { id: 'news', label: 'News & Announcements', icon: Megaphone },
+    { id: 'medals', label: 'Medal Tally', icon: Medal },
+    { id: 'highlights', label: 'Landing Slideshow', icon: Camera },
+  ];
+
+  function renderNavButton(item) {
+    const Icon = item.icon;
+    const isActive = tab === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => setTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition text-left ${
+          isActive
+            ? 'bg-crimson-800 text-white shadow-xs'
+            : 'text-slate-700 hover:bg-stone-100 hover:text-slate-900'
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-crimson-800'}`} aria-hidden="true" />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge > 0 && (
+          <span
+            className={`font-mono tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+              isActive
+                ? 'bg-white/20 text-white'
+                : 'bg-amber-100 text-amber-800'
+            }`}
+          >
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -425,8 +506,8 @@ export default function AdminDashboardPage() {
         title={isSuperAdmin ? 'Super Admin Dashboard' : 'College Department Dashboard'}
         description={
           isSuperAdmin
-            ? 'Manage accounts, sports, team approvals, brackets, schedules, and live results.'
-            : 'Approve student registrations, verify CORs, and manage tryouts and team entries for your college.'
+            ? 'Manage accounts, sports, official lineups, brackets, schedules, and live results.'
+            : 'Approve student registrations, verify CORs, and submit official sport lineups for your college.'
         }
       />
 
@@ -464,360 +545,66 @@ export default function AdminDashboardPage() {
       {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
       {notice && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{notice}</div>}
 
-      <div className="flex gap-2 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
-        <button
-          onClick={() => setTab('accounts')}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-            tab === 'accounts' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-          }`}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside
+          aria-label="Admin navigation"
+          className="lg:col-span-3 lg:sticky lg:top-20 bg-white rounded-xl border border-stone-200 p-3 space-y-4"
         >
-          Accounts {pendingUsersCount > 0 ? `(${pendingUsersCount})` : ''}
-        </button>
-        <button
-          onClick={() => setTab('teams')}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-            tab === 'teams' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-          }`}
-        >
-          Team Approvals
-        </button>
-        <button
-          onClick={() => setTab('tryouts')}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-            tab === 'tryouts' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-          }`}
-        >
-          Tryouts & Lineups
-        </button>
-        {isSuperAdmin && (
-          <>
-            <button
-              onClick={() => setTab('sports')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'sports' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              Sports & Events
-            </button>
-            <button
-              onClick={() => setTab('matches')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'matches' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              Brackets & Matches
-            </button>
-            <button
-              onClick={() => setTab('venues')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'venues' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              Venues & Courts
-            </button>
-            <button
-              onClick={() => setTab('news')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'news' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              News & Announcements
-            </button>
-            <button
-              onClick={() => setTab('medals')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'medals' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              Medal Tally
-            </button>
-            <button
-              onClick={() => setTab('highlights')}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition ${
-                tab === 'highlights' ? 'border-crimson-800 text-crimson-800' : 'border-transparent text-slate-500'
-              }`}
-            >
-              Landing Slideshow
-            </button>
-          </>
-        )}
-      </div>
-
-      {tab === 'accounts' && (
-        <div className={`grid grid-cols-1 ${isSuperAdmin ? 'lg:grid-cols-3' : ''} gap-6`}>
-          {isSuperAdmin && (
-            <form onSubmit={handleCreateAccount} className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 h-fit">
-              <h2 className="font-bold text-slate-900 flex items-center gap-2">
-                <Plus className="w-4 h-4 text-crimson-800" /> Create Admin / Account
-              </h2>
-              <input
-                required
-                placeholder="ID (e.g. CCS-ADMIN-2)"
-                value={newAccount.student_id}
-                onChange={(e) => setNewAccount({ ...newAccount, student_id: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
-              <input
-                required
-                placeholder="Full Name"
-                value={newAccount.full_name}
-                onChange={(e) => setNewAccount({ ...newAccount, full_name: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
-              <input
-                type="email"
-                required
-                placeholder="Email"
-                value={newAccount.email}
-                onChange={(e) => setNewAccount({ ...newAccount, email: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
-              <input
-                type="password"
-                minLength={6}
-                required
-                placeholder="Initial Password"
-                value={newAccount.password}
-                onChange={(e) => setNewAccount({ ...newAccount, password: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
-              <select
-                value={newAccount.role}
-                onChange={(e) => setNewAccount({ ...newAccount, role: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-              >
-                <option value="college_admin">College Department Admin</option>
-                <option value="student">Student</option>
-                <option value="super_admin">Super Admin</option>
-              </select>
-              {newAccount.role !== 'super_admin' && (
-                <select
-                  value={newAccount.college_id}
-                  onChange={(e) => setNewAccount({ ...newAccount, college_id: e.target.value })}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-                >
-                  {colleges.map((c) => (
-                    <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
-                  ))}
-                </select>
-              )}
-              <button
-                type="submit"
-                className="w-full py-2 rounded-lg bg-crimson-800 text-white text-sm font-semibold hover:bg-crimson-700"
-              >
-                Create Active Account
-              </button>
-            </form>
-          )}
-
-          <div className={`${isSuperAdmin ? 'lg:col-span-2' : ''} bg-white rounded-xl border border-slate-200 overflow-x-auto`}>
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">College</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{u.full_name}</div>
-                      <div className="text-xs text-slate-500">{u.student_id} · {u.email}</div>
-                    </td>
-                    <td className="px-4 py-3 text-xs">{u.college_code || 'University'}</td>
-                    <td className="px-4 py-3">
-                      {isSuperAdmin && u.id !== user.id ? (
-                        <select
-                          value={u.role}
-                          onChange={(e) => handleUserRole(u.id, e.target.value, u.college_id)}
-                          className="px-2 py-1 text-xs rounded border border-slate-300 bg-white"
-                        >
-                          <option value="student">student</option>
-                          <option value="college_admin">college_admin</option>
-                          <option value="super_admin">super_admin</option>
-                        </select>
-                      ) : (
-                        <span className="text-xs uppercase font-medium text-slate-600">{u.role.replace('_', ' ')}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3"><StatusBadge status={u.status} /></td>
-                    <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                      {u.status !== 'active' && (
-                        <button
-                          onClick={() => handleUserStatus(u.id, 'active')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold"
-                        >
-                          <Check className="w-3.5 h-3.5" /> Approve
-                        </button>
-                      )}
-                      {u.status === 'pending' && (
-                        <button
-                          onClick={() =>
-                            setConfirmAction({
-                              title: 'Reject Account',
-                              message: `Are you sure you want to reject ${u.full_name}'s registration?`,
-                              confirmLabel: 'Reject',
-                              variant: 'danger',
-                              onConfirm: () => handleUserStatus(u.id, 'rejected'),
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
-                        >
-                          <X className="w-3.5 h-3.5" /> Reject
-                        </button>
-                      )}
-                      {u.cor_url && (u.cor_url.startsWith('/api/uploads/') || /^https?:\/\//i.test(u.cor_url)) && (
-                        <a
-                          href={u.cor_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200 text-xs font-semibold"
-                        >
-                          View COR
-                        </a>
-                      )}
-                      {u.cor_url && !u.cor_verified && (
-                        <button
-                          onClick={async () => {
-                            await api.patch(`/auth/users/${u.id}/cor-verify`, { cor_verified: true });
-                            setNotice(`COR verified for ${u.full_name}.`);
-                            await refreshAll();
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold"
-                        >
-                          Verify COR
-                        </button>
-                      )}
-                      {u.requires_tryout_auth && (
-                        <button
-                          onClick={async () => {
-                            await api.patch(`/auth/users/${u.id}/tryout-auth`, { authorized: true });
-                            setNotice(`Authorized ${u.full_name} for new tryout.`);
-                            await refreshAll();
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold"
-                        >
-                          Authorize Tryout
-                        </button>
-                      )}
-                      {(isSuperAdmin || (u.role === 'student' && u.college_id === user?.college_id)) && (
-                        <button
-                          type="button"
-                          onClick={() => setResetPasswordUser(u)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200 text-xs font-semibold"
-                        >
-                          <KeyRound className="w-3.5 h-3.5" /> Reset Password
-                        </button>
-                      )}
-                      {u.status === 'active' && u.id !== user.id && (
-                        <button
-                          onClick={() =>
-                            setConfirmAction({
-                              title: 'Deactivate Account',
-                              message: `Are you sure you want to deactivate ${u.full_name}? They will no longer be able to sign in.`,
-                              confirmLabel: 'Deactivate',
-                              variant: 'danger',
-                              onConfirm: () => handleUserStatus(u.id, 'inactive'),
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold"
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-1.5">
+            <div className="px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              Access &amp; Rosters
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1">
+              {primaryNav.map(renderNavButton)}
+            </div>
           </div>
-        </div>
-      )}
 
-      {tab === 'tryouts' && (
-        <TryoutAdminSection
+          {isSuperAdmin && (
+            <div className="space-y-1.5 pt-3 border-t border-stone-100">
+              <div className="px-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                Tournament &amp; Portal
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-1">
+                {superAdminNav.map(renderNavButton)}
+              </div>
+            </div>
+          )}
+        </aside>
+
+        <div className="lg:col-span-9 min-w-0 space-y-6">
+      {tab === 'accounts' && (
+        <AccountsAdminSection
+          user={user}
           isSuperAdmin={isSuperAdmin}
-          sports={sports}
-          venues={venues}
+          users={users}
           colleges={colleges}
-          teams={teams}
+          newAccount={newAccount}
+          setNewAccount={setNewAccount}
+          onCreateAccount={handleCreateAccount}
+          onUserStatus={handleUserStatus}
+          onUserRole={handleUserRole}
+          onResetPassword={setResetPasswordUser}
           onRefresh={refreshAll}
-          onNotice={(msg) => setNotice(msg)}
-          onError={(msg) => setError(msg)}
-          onConfirm={(action) => setConfirmAction(action)}
+          onNotice={setNotice}
+          onError={setError}
+          onConfirm={setConfirmAction}
         />
       )}
 
       {tab === 'teams' && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Team</th>
-                <th className="px-4 py-3">College</th>
-                <th className="px-4 py-3">Sport</th>
-                <th className="px-4 py-3">Roster</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {teams.map((t) => (
-                <tr key={t.id}>
-                  <td className="px-4 py-3 font-medium">
-                    <div>{t.name}</div>
-                    {t.lineup_submitted && (
-                      <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        Submitted Lineup
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">{t.college_code}</td>
-                  <td className="px-4 py-3">{t.sport_name}</td>
-                  <td className="px-4 py-3">
-                    <span>{t.member_count} / {t.max_players}</span>
-                    <span className="text-xs text-slate-400 ml-1">(min {t.min_players})</span>
-                  </td>
-                  <td className="px-4 py-3"><StatusBadge status={t.status} /></td>
-                  <td className="px-4 py-3 text-right space-x-2">
-                    {(!t.lineup_submitted || isSuperAdmin) ? (
-                      <>
-                        <button
-                          onClick={() => handleTeamStatus(t.id, 'approved')}
-                          disabled={t.member_count < t.min_players}
-                          title={t.member_count < t.min_players ? `Needs at least ${t.min_players} players` : 'Approve team'}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold"
-                        >
-                          <Check className="w-3.5 h-3.5" /> Approve
-                        </button>
-                    <button
-                      onClick={() =>
-                        setConfirmAction({
-                          title: 'Reject Team',
-                          message: `Are you sure you want to reject ${t.name} (${t.college_code})?`,
-                          confirmLabel: 'Reject Team',
-                          variant: 'danger',
-                          onConfirm: () => handleTeamStatus(t.id, 'rejected'),
-                        })
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold"
-                    >
-                      <X className="w-3.5 h-3.5" /> Reject
-                    </button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-slate-500 italic">Awaiting Super Admin</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LineupsAdminSection
+          user={user}
+          isSuperAdmin={isSuperAdmin}
+          sports={sports}
+          colleges={colleges}
+          teams={teams}
+          users={users}
+          onTeamStatus={handleTeamStatus}
+          onRefresh={refreshAll}
+          onNotice={setNotice}
+          onError={setError}
+          onConfirm={setConfirmAction}
+        />
       )}
 
       {tab === 'sports' && isSuperAdmin && (
@@ -844,6 +631,7 @@ export default function AdminDashboardPage() {
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
             >
               <option value="single_elimination">Single Elimination</option>
+              <option value="group_stage">4-Group Stage + Bracket</option>
               <option value="double_elimination">Double Elimination</option>
               <option value="round_robin">Round Robin</option>
             </select>
@@ -880,16 +668,6 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => handleToggleTryouts(s)}
-                    className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                      s.tryout_enabled !== false
-                        ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
-                        : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    {s.tryout_enabled !== false ? 'Tryouts On' : 'Tryouts Off'}
-                  </button>
                   <button
                     onClick={() => handleToggleRegistration(s)}
                     className={`px-2.5 py-1 rounded text-xs font-semibold border ${
@@ -928,17 +706,51 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {tab === 'matches' && isSuperAdmin && (
+      {tab === 'matches' && isSuperAdmin && (() => {
+        const selectedSportMatches = matches.filter((m) => String(m.sport_id) === String(bracketSportId));
+        const selectedSport = sports.find((s) => String(s.id) === String(bracketSportId));
+        const hasGroupMatches = selectedSportMatches.some((m) => m.stage === 'group' || m.group_name);
+        return (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <select
                 value={bracketSportId}
-                onChange={(e) => setBracketSportId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setBracketSportId(nextId);
+                  const sp = sports.find((s) => String(s.id) === String(nextId));
+                  if (sp?.format && sp.format !== 'double_elimination') {
+                    setBracketFormat(sp.format);
+                  }
+                }}
                 className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
               >
-                {sports.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {sports.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.approved_teams_count ?? 0} approved)
+                  </option>
+                ))}
               </select>
+              <select
+                aria-label="Bracket format"
+                value={bracketFormat}
+                onChange={(e) => setBracketFormat(e.target.value)}
+                className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
+              >
+                <option value="group_stage">4-Group Stage + Bracket</option>
+                <option value="single_elimination">Single Elimination</option>
+                <option value="round_robin">Round Robin</option>
+              </select>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={randomizeDraw}
+                  onChange={(e) => setRandomizeDraw(e.target.checked)}
+                  className="rounded border-slate-300 text-crimson-800 focus:ring-crimson-800"
+                />
+                Randomize draw
+              </label>
               <button
                 onClick={() =>
                   setConfirmAction({
@@ -953,60 +765,126 @@ export default function AdminDashboardPage() {
               >
                 Generate Bracket / Fixtures
               </button>
+              {hasGroupMatches && (
+                <button
+                  type="button"
+                  onClick={handleAdvanceGroupWinners}
+                  className="px-3.5 py-2 rounded-lg border border-crimson-200 bg-crimson-50 text-crimson-800 text-xs font-semibold hover:bg-crimson-100 transition"
+                >
+                  Advance Group Top 2
+                </button>
+              )}
             </div>
-            <span className="text-xs text-slate-500">Requires at least 2 approved teams for the selected sport.</span>
+            <div className="flex items-center gap-3">
+              {selectedSport && (
+                <span className="text-xs text-slate-500 capitalize">
+                  Format: {selectedSport.format.replace(/_/g, ' ')}
+                </span>
+              )}
+              <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100/80 p-1" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={matchesSubView === 'bracket'}
+                  onClick={() => setMatchesSubView('bracket')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
+                    matchesSubView === 'bracket' ? 'bg-crimson-800 text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bracket Tree
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={matchesSubView === 'table'}
+                  onClick={() => setMatchesSubView('table')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
+                    matchesSubView === 'table' ? 'bg-crimson-800 text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Matches Table ({matches.length})
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Sport</th>
-                  <th className="px-4 py-3">Matchup</th>
-                  <th className="px-4 py-3">Score</th>
-                  <th className="px-4 py-3">Venue & Time</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Manage</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {matches.map((m) => (
-                  <tr key={m.id}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{m.sport_name}</div>
-                      <div className="text-xs text-slate-500">R{m.round} · #{m.match_number}</div>
-                    </td>
-                    <td className="px-4 py-3 font-medium">
-                      {m.team_a_name || 'TBD'} vs {m.team_b_name || 'TBD'}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-bold">{m.score_a} - {m.score_b}</td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      <div>{m.venue || 'TBA'}</div>
-                      <div>{m.scheduled_at ? new Date(m.scheduled_at).toLocaleString() : 'TBA'}</div>
-                    </td>
-                    <td className="px-4 py-3"><StatusBadge status={m.status} /></td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => {
-                          setEditingMatch({
-                            ...m,
-                            venue_id: m.venue_id ? String(m.venue_id) : '',
-                            scheduled_at: m.scheduled_at ? m.scheduled_at.slice(0, 16) : '',
-                            recordResult: m.status === 'completed',
-                          });
-                        }}
-                        className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold"
-                      >
-                        Schedule / Score
-                      </button>
-                    </td>
+          {matchesSubView === 'bracket' ? (
+            <BracketView
+              matches={selectedSportMatches}
+              onEditMatch={(m) =>
+                setEditingMatch({
+                  ...m,
+                  venue: m.venue || '',
+                  scheduled_at: m.scheduled_at ? m.scheduled_at.slice(0, 16) : '',
+                  recordResult: m.status === 'completed',
+                })
+              }
+            />
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Sport</th>
+                    <th className="px-4 py-3">Matchup</th>
+                    <th className="px-4 py-3">Score</th>
+                    <th className="px-4 py-3">Venue & Time</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Manage</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {matches.map((m) => {
+                    const isByeMatch =
+                      m.status === 'completed' && Boolean(m.winner_id) && (!m.team_a_id || !m.team_b_id);
+                    return (
+                      <tr key={m.id}>
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{m.sport_name}</div>
+                          <div className="text-xs text-slate-500">R{m.round} · #{m.match_number}</div>
+                        </td>
+                        <td className="px-4 py-3 font-medium">
+                          {m.team_a_name || (isByeMatch ? 'BYE' : 'TBD')} vs {m.team_b_name || (isByeMatch ? 'BYE' : 'TBD')}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold">
+                          {isByeMatch ? 'BYE' : `${m.score_a} - ${m.score_b}`}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {isByeMatch ? (
+                            <div className="text-slate-400">Auto-advanced to Round {m.round + 1}</div>
+                          ) : (
+                            <>
+                              <div>{m.venue || 'TBA'}</div>
+                              <div>{m.scheduled_at ? new Date(m.scheduled_at).toLocaleString() : 'TBA'}</div>
+                            </>
+                          )}
+                        </td>
+                        <td className="px-4 py-3"><StatusBadge status={m.status} /></td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={() => {
+                              setEditingMatch({
+                                ...m,
+                                venue: m.venue || '',
+                                scheduled_at: m.scheduled_at ? m.scheduled_at.slice(0, 16) : '',
+                                recordResult: m.status === 'completed',
+                              });
+                            }}
+                            className="px-3 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold"
+                          >
+                            Schedule / Score
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {tab === 'venues' && isSuperAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1296,6 +1174,8 @@ export default function AdminDashboardPage() {
       {isSuperAdmin && tab === 'highlights' && (
         <HighlightsAdminSection onNotice={setNotice} onError={setError} onConfirm={setConfirmAction} />
       )}
+        </div>
+      </div>
 
       {editingMatch && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -1304,19 +1184,18 @@ export default function AdminDashboardPage() {
               Update Match: {editingMatch.team_a_name || 'TBD'} vs {editingMatch.team_b_name || 'TBD'}
             </h3>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Venue & Court</label>
-              <select
-                value={editingMatch.venue_id || ''}
-                onChange={(e) => setEditingMatch({ ...editingMatch, venue_id: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-              >
-                <option value="">Venue TBA</option>
-                {venues.map((v) => (
-                  <option key={v.id} value={v.id} disabled={v.status === 'maintenance'}>
-                    {v.name}{v.court_name ? ` · ${v.court_name}` : ''}{v.status === 'maintenance' ? ' (Maintenance)' : ''}
-                  </option>
-                ))}
-              </select>
+              <label htmlFor="match-venue-input" className="block text-xs font-medium text-slate-600 mb-1">
+                Venue &amp; Court
+              </label>
+              <input
+                id="match-venue-input"
+                type="text"
+                maxLength={150}
+                placeholder="e.g. WMSU Gymnasium · Main Court (or leave blank for TBA)"
+                value={editingMatch.venue || ''}
+                onChange={(e) => setEditingMatch({ ...editingMatch, venue: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">Date & Time</label>
@@ -1410,6 +1289,7 @@ export default function AdminDashboardPage() {
                   className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
                 >
                   <option value="single_elimination">Single Elimination</option>
+                  <option value="group_stage">4-Group Stage + Bracket</option>
                   <option value="double_elimination">Double Elimination</option>
                   <option value="round_robin">Round Robin</option>
                 </select>

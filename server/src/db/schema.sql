@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS sports (
   id SERIAL PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
   category VARCHAR(100) NOT NULL,
-  format VARCHAR(30) NOT NULL DEFAULT 'single_elimination' CHECK (format IN ('single_elimination', 'double_elimination', 'round_robin')),
+  format VARCHAR(30) NOT NULL DEFAULT 'single_elimination' CHECK (format IN ('single_elimination', 'double_elimination', 'round_robin', 'group_stage')),
   min_players INTEGER NOT NULL DEFAULT 1 CHECK (min_players >= 1),
   max_players INTEGER NOT NULL DEFAULT 15 CHECK (max_players >= min_players),
   status VARCHAR(30) NOT NULL DEFAULT 'upcoming' CHECK (status IN ('upcoming', 'ongoing', 'completed')),
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS sports (
 ALTER TABLE sports ADD COLUMN IF NOT EXISTS registration_open BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE sports ADD COLUMN IF NOT EXISTS tryout_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE sports DROP CONSTRAINT IF EXISTS sports_format_check;
-ALTER TABLE sports ADD CONSTRAINT sports_format_check CHECK (format IN ('single_elimination', 'double_elimination', 'round_robin'));
+ALTER TABLE sports ADD CONSTRAINT sports_format_check CHECK (format IN ('single_elimination', 'double_elimination', 'round_robin', 'group_stage'));
 
 CREATE TABLE IF NOT EXISTS teams (
   id SERIAL PRIMARY KEY,
@@ -123,10 +123,20 @@ CREATE TABLE IF NOT EXISTS matches (
   score_a INTEGER NOT NULL DEFAULT 0,
   score_b INTEGER NOT NULL DEFAULT 0,
   winner_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
+  stage VARCHAR(30) NOT NULL DEFAULT 'knockout' CHECK (stage IN ('group', 'knockout')),
+  group_name VARCHAR(30),
+  slot_a_label VARCHAR(40),
+  slot_b_label VARCHAR(40),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE matches ADD COLUMN IF NOT EXISTS venue_id INTEGER REFERENCES venues(id) ON DELETE SET NULL;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS stage VARCHAR(30) NOT NULL DEFAULT 'knockout';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS group_name VARCHAR(30);
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS slot_a_label VARCHAR(40);
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS slot_b_label VARCHAR(40);
+ALTER TABLE matches DROP CONSTRAINT IF EXISTS matches_stage_check;
+ALTER TABLE matches ADD CONSTRAINT matches_stage_check CHECK (stage IN ('group', 'knockout'));
 
 CREATE TABLE IF NOT EXISTS announcements (
   id SERIAL PRIMARY KEY,
@@ -141,6 +151,21 @@ CREATE TABLE IF NOT EXISTS announcements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_announcements_pinned_created ON announcements(is_pinned DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email VARCHAR(150) NOT NULL,
+  otp_hash VARCHAR(128) NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 5,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email_created
+  ON password_reset_otps(LOWER(email), created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_teams_sport_college ON teams(sport_id, college_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_team_per_college_sport
