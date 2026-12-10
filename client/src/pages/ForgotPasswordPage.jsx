@@ -169,7 +169,7 @@ export default function ForgotPasswordPage() {
             <div className="mt-5 p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm space-y-1">
               <div>{notice}</div>
               {devOtpHint && (
-                <div className="font-mono text-xs font-semibold text-emerald-900">
+                <div className="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/70 dark:bg-emerald-900/40 px-2.5 py-1.5 rounded">
                   Local Dev OTP (no SMTP/Resend configured): {devOtpHint}
                 </div>
               )}
