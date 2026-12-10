@@ -1,0 +1,10 @@
+{
+  "name": "wmsu-palaro",
+  "private": true,
+  "scripts": {
+    "build": "npm install --prefix server && npm install --prefix client --include=dev && npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "db:init": "npm run db:init --prefix server",
+    "test": "npm test --prefix server"
+  }
+}

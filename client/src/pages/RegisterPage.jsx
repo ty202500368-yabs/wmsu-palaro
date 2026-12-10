@@ -28,6 +28,8 @@ export default function RegisterPage() {
     college_id: '',
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -55,17 +57,25 @@ export default function RegisterPage() {
         .filter(Boolean)
         .join(' ');
 
+      if (!acceptedTerms) {
+        setError('Please read and accept the Terms and Agreement before submitting.');
+        setSubmitting(false);
+        return;
+      }
+
       const res = await register({
         student_id: form.student_id,
         full_name,
         email: form.email,
         password: form.password,
         college_id: Number(form.college_id),
+        accepted_terms: acceptedTerms,
       });
       setSuccessMsg(
         res.message ||
           'Registration submitted! Please wait for your College Admin or Super Admin to approve your account.'
       );
+      setAcceptedTerms(false);
       setForm((prev) => ({
         ...prev,
         student_id: '',
@@ -294,6 +304,27 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              <div className="flex items-start gap-2.5 pt-1">
+                <input
+                  id="reg-terms"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-stone-300 text-crimson-800 focus:ring-crimson-800"
+                />
+                <label htmlFor="reg-terms" className="text-xs text-slate-600 leading-relaxed">
+                  I have read and agree to the{' '}
+                  <button
+                    type="button"
+                    onClick={() => setShowTermsModal(true)}
+                    className="text-crimson-800 font-semibold hover:underline"
+                  >
+                    WMSU Palaro Terms &amp; Agreement and Data Privacy Policy
+                  </button>
+                  .
+                </label>
+              </div>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -303,6 +334,77 @@ export default function RegisterPage() {
                 {!submitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </form>
+          )}
+
+          {showTermsModal && (
+            <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+                <div className="flex items-start justify-between gap-3 border-b border-stone-100 pb-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-crimson-800">
+                      WMSU Palaro
+                    </span>
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      Terms &amp; Agreement and Data Privacy Policy
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTermsModal(false)}
+                    className="text-slate-400 hover:text-slate-700 font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs text-slate-600 leading-relaxed">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm mb-1">1. Student Eligibility &amp; Verification</h3>
+                    <p>
+                      You certify that you are a bona fide student of Western Mindanao State University (WMSU) under your selected college or External Studies Unit, and that all registration details and your Certificate of Registration (COR) are true and accurate.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm mb-1">2. Single-Sport Participation Policy</h3>
+                    <p>
+                      Applying for a tryout does not guarantee selection. Once selected and assigned to an official college team lineup, you may officially participate in only one (1) sport during the intramural season unless officially released or authorized by your College Department Admin.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm mb-1">3. Code of Conduct &amp; Sportsmanship</h3>
+                    <p>
+                      All student-athletes must uphold fair play, respect tournament officials, follow venue and schedule guidelines, and abide by university intramural rules. Violations may result in disqualification or account deactivation.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm mb-1">4. Data Privacy</h3>
+                    <p>
+                      Your Student ID, name, college, contact details, and COR will be used solely by authorized WMSU Palaro Super Admins and College Department Admins for eligibility verification, tryout evaluation, and official lineup management.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowTermsModal(false)}
+                    className="px-4 py-2 text-xs font-semibold rounded-lg border border-stone-300 text-slate-700 hover:bg-stone-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAcceptedTerms(true);
+                      setShowTermsModal(false);
+                    }}
+                    className="px-4 py-2 text-xs font-semibold rounded-lg bg-crimson-800 text-white hover:bg-crimson-700"
+                  >
+                    I Agree &amp; Close
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           <div className="mt-6 pt-5 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-slate-600">

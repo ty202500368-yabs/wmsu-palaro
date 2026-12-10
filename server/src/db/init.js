@@ -4,17 +4,21 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import { config } from '../config/env.js';
-import { pool } from '../config/db.js';
+import { buildPgPoolOptions, isLocalDatabaseUrl, pool } from '../config/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function ensureDatabaseExists() {
+  if (!isLocalDatabaseUrl(config.databaseUrl)) {
+    return;
+  }
+
   const url = new URL(config.databaseUrl);
   const dbName = url.pathname.replace(/^\//, '');
   if (!dbName) return;
 
   url.pathname = '/postgres';
-  const adminPool = new pg.Pool({ connectionString: url.toString() });
+  const adminPool = new pg.Pool(buildPgPoolOptions(url.toString()));
   try {
     const { rows } = await adminPool.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
     if (rows.length === 0) {

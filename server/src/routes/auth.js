@@ -48,6 +48,9 @@ const registerSchema = z.object({
   email: z.string().email().max(150),
   password: z.string().min(6).max(100),
   college_id: z.number().int().positive(),
+  accepted_terms: z.boolean().refine((v) => v === true, {
+    message: 'You must accept the Terms and Agreement to register',
+  }),
 });
 
 const loginSchema = z
@@ -89,9 +92,9 @@ router.post('/register', async (req, res, next) => {
     const passwordHash = await bcrypt.hash(data.password, 10);
 
     const { rows } = await query(
-      `INSERT INTO users (student_id, full_name, email, password_hash, role, status, college_id)
-       VALUES ($1, $2, $3, $4, 'student', 'pending', $5)
-       RETURNING id, student_id, full_name, email, role, status, college_id, created_at`,
+      `INSERT INTO users (student_id, full_name, email, password_hash, role, status, college_id, terms_accepted_at)
+       VALUES ($1, $2, $3, $4, 'student', 'pending', $5, NOW())
+       RETURNING id, student_id, full_name, email, role, status, college_id, terms_accepted_at, created_at`,
       [data.student_id.trim(), data.full_name.trim(), data.email.toLowerCase().trim(), passwordHash, data.college_id]
     );
 

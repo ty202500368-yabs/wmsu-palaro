@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config/env.js';
@@ -14,9 +17,22 @@ import announcementRoutes from './routes/announcements.js';
 import tryoutRoutes from './routes/tryouts.js';
 import highlightRoutes from './routes/highlights.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDistDir = path.resolve(__dirname, '../../client/dist');
+
 const app = express();
 
-app.use(cors({ origin: config.clientUrl, credentials: true }));
+const allowedOrigins = config.clientUrl
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: config.isProduction && !process.env.CLIENT_URL ? true : allowedOrigins,
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(
   '/api/uploads',
@@ -41,6 +57,17 @@ app.use('/api/venues', venueRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/tryouts', tryoutRoutes);
 app.use('/api/highlights', highlightRoutes);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
+if (fs.existsSync(clientDistDir)) {
+  app.use(express.static(clientDistDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+}
 
 app.use(errorHandler);
 
