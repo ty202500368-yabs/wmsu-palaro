@@ -252,7 +252,7 @@ export default function HomePage() {
       </section>
 
       {/* Main Content Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 space-y-12">
         {/* Student Quick-Access Portal Strip */}
         <section aria-label="Student quick links" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {quickLinks.map((item) => {
@@ -276,6 +276,94 @@ export default function HomePage() {
               </Link>
             );
           })}
+        </section>
+
+        {/* Leaderboard - Medal Tally */}
+        <section aria-label="Medal Tally Leaderboard" className="space-y-4">
+          <div className="flex items-end justify-between gap-4 border-b border-stone-200 pb-3">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">Leaderboard</div>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5 flex items-center gap-2">
+                <Award className="w-6 h-6 text-amber-600" /> Medal Tally
+              </h2>
+              <p className="text-sm text-slate-600 mt-1">
+                Overall Gold, Silver, and Bronze standings across the 17 colleges and ESU.
+              </p>
+            </div>
+            <Link to="/medal-tally" className="text-xs font-semibold text-crimson-800 hover:underline shrink-0 inline-flex items-center gap-1">
+              Full tally <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
+            <div className="px-4 sm:px-6 py-3 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <span className="w-6 text-center">#</span>
+                <span>Contingent</span>
+              </div>
+              <div className="flex items-center gap-3 sm:gap-6 shrink-0">
+                <span className="w-8 sm:w-14 flex items-center justify-center gap-1.5" title="Gold">
+                  <MedalIcon variant="gold" className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Gold</span>
+                </span>
+                <span className="w-8 sm:w-14 flex items-center justify-center gap-1.5" title="Silver">
+                  <MedalIcon variant="silver" className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Silver</span>
+                </span>
+                <span className="w-8 sm:w-14 flex items-center justify-center gap-1.5" title="Bronze">
+                  <MedalIcon variant="bronze" className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Bronze</span>
+                </span>
+                <span className="w-10 sm:w-14 text-center">Total</span>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="px-6 py-10 text-center text-xs text-slate-500" role="status" aria-busy="true">
+                Loading medal standings...
+              </div>
+            ) : colleges.length === 0 ? (
+              <div className="px-6 py-10 text-center text-xs text-slate-500">
+                No contingent standings available yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-stone-100">
+                {colleges.slice(0, 10).map((c, idx) => (
+                  <Link
+                    key={c.id}
+                    to={`/teams?college_id=${c.id}`}
+                    className="px-4 sm:px-6 py-3 flex items-center justify-between gap-4 text-sm hover:bg-stone-50 transition"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-md font-mono tabular-nums text-xs font-bold inline-flex items-center justify-center shrink-0 ${
+                          idx < 3 ? 'bg-crimson-50 text-crimson-800' : 'text-slate-400'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="font-bold text-slate-900">{c.code}</span>
+                          {c.moniker && (
+                            <span className="text-xs font-semibold text-amber-700 truncate">{c.moniker}</span>
+                          )}
+                        </div>
+                        <span className="text-slate-500 text-xs block truncate">{c.name}</span>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center gap-3 sm:gap-6 font-mono tabular-nums text-xs sm:text-sm">
+                      <span className="font-bold text-amber-700 w-8 sm:w-14 text-center">{c.gold_count || 0}</span>
+                      <span className="font-bold text-slate-500 w-8 sm:w-14 text-center">{c.silver_count || 0}</span>
+                      <span className="font-bold text-orange-700 w-8 sm:w-14 text-center">{c.bronze_count || 0}</span>
+                      <span className="font-bold text-slate-900 w-10 sm:w-14 text-center">{c.total_medals || 0}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
@@ -388,99 +476,42 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Participating Colleges + Medal Tally */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">Contingents</div>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-                  Participating Colleges &amp; ESU
-                </h2>
-                <p className="text-sm text-slate-600">Select a college to inspect its official teams and rosters.</p>
-              </div>
-              <Link to="/teams" className="text-xs font-semibold text-crimson-800 hover:underline shrink-0">
-                Browse all teams →
-              </Link>
+        {/* Participating Colleges */}
+        <section className="space-y-4">
+          <div className="flex items-end justify-between border-b border-stone-200 pb-3">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">Contingents</div>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                Participating Colleges &amp; ESU
+              </h2>
+              <p className="text-sm text-slate-600">Select a college to inspect its official teams and rosters.</p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {colleges.map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/teams?college_id=${c.id}`}
-                  className="bg-white rounded-xl border border-stone-200 p-3.5 hover:border-crimson-800/50 transition group"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-crimson-800 group-hover:underline">{c.code}</span>
-                    {(c.total_medals > 0) && (
-                      <span className="font-mono tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                        {c.total_medals}M
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs font-semibold text-amber-700 mt-0.5">{c.moniker || 'Contingent'}</div>
-                  <div className="text-[11px] text-slate-500 truncate mt-0.5" title={c.name}>
-                    {c.name}
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <Link to="/teams" className="text-xs font-semibold text-crimson-800 hover:underline shrink-0">
+              Browse all teams →
+            </Link>
           </div>
-
-          <aside className="space-y-4">
-            <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-crimson-800">Leaderboard</div>
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 flex items-center gap-2">
-                  <Award className="w-5 h-5 text-amber-600" /> Medal Tally
-                </h2>
-              </div>
-              <Link to="/medal-tally" className="text-xs font-semibold text-crimson-800 hover:underline">
-                Full tally →
-              </Link>
-            </div>
-            <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
-                <span>Contingent</span>
-                <div className="flex items-center gap-3">
-                  <span className="w-5 flex justify-center">
-                    <MedalIcon variant="gold" className="w-4 h-4" />
-                  </span>
-                  <span className="w-5 flex justify-center">
-                    <MedalIcon variant="silver" className="w-4 h-4" />
-                  </span>
-                  <span className="w-5 flex justify-center">
-                    <MedalIcon variant="bronze" className="w-4 h-4" />
-                  </span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            {colleges.map((c) => (
+              <Link
+                key={c.id}
+                to={`/teams?college_id=${c.id}`}
+                className="bg-white rounded-xl border border-stone-200 p-3.5 hover:border-crimson-800/50 transition group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-crimson-800 group-hover:underline">{c.code}</span>
+                  {(c.total_medals > 0) && (
+                    <span className="font-mono tabular-nums text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                      {c.total_medals}M
+                    </span>
+                  )}
                 </div>
-              </div>
-              <div className="divide-y divide-stone-100">
-                {colleges.slice(0, 10).map((c, idx) => (
-                  <Link
-                    key={c.id}
-                    to={`/teams?college_id=${c.id}`}
-                    className="px-4 py-2.5 flex items-center justify-between text-sm hover:bg-stone-50 transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-5 font-mono tabular-nums text-xs font-bold text-slate-400">{idx + 1}</span>
-                      <div className="truncate">
-                        <span className="font-semibold text-slate-900">
-                          {c.code}
-                          {c.moniker ? ` ${c.moniker}` : ''}
-                        </span>
-                        <span className="text-slate-500 text-xs block truncate">{c.name}</span>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0 ml-2 flex items-center gap-3 font-mono tabular-nums text-xs">
-                      <span className="font-bold text-amber-700 w-5 text-center">{c.gold_count || 0}</span>
-                      <span className="font-bold text-slate-500 w-5 text-center">{c.silver_count || 0}</span>
-                      <span className="font-bold text-orange-700 w-5 text-center">{c.bronze_count || 0}</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </aside>
+                <div className="text-xs font-semibold text-amber-700 mt-0.5">{c.moniker || 'Contingent'}</div>
+                <div className="text-[11px] text-slate-500 truncate mt-0.5" title={c.name}>
+                  {c.name}
+                </div>
+              </Link>
+            ))}
+          </div>
         </section>
       </div>
     </div>

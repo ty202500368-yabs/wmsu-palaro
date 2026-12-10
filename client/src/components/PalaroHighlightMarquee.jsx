@@ -91,11 +91,11 @@ export default function PalaroHighlightMarquee() {
 
       <div className="relative palaro-marquee-container overflow-hidden py-1">
         <div
-          className="pointer-events-none hidden sm:block absolute inset-y-0 left-0 w-12 lg:w-20 z-10 bg-gradient-to-r from-[#f8f6f2] to-transparent"
+          className="pointer-events-none hidden sm:block absolute inset-y-0 left-0 w-12 lg:w-20 z-10 bg-gradient-to-r from-[#f8f6f2] dark:from-[#0f1115] to-transparent"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none hidden sm:block absolute inset-y-0 right-0 w-12 lg:w-20 z-10 bg-gradient-to-l from-[#f8f6f2] to-transparent"
+          className="pointer-events-none hidden sm:block absolute inset-y-0 right-0 w-12 lg:w-20 z-10 bg-gradient-to-l from-[#f8f6f2] dark:from-[#0f1115] to-transparent"
           aria-hidden="true"
         />
 

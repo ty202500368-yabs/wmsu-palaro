@@ -4,6 +4,7 @@ import { Menu, X, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from './ConfirmModal';
 import UserAvatar from './UserAvatar';
+import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -42,7 +43,7 @@ export default function Navbar() {
   );
 
   return (
-    <header className="bg-white/95 backdrop-blur-md text-slate-900 border-t-2 border-t-crimson-800 border-b border-stone-200 sticky top-0 z-40">
+    <header className="bg-white/95 dark:bg-[#161920]/95 backdrop-blur-md text-slate-900 dark:text-slate-100 border-t-2 border-t-crimson-800 border-b border-stone-200 dark:border-b-slate-800 sticky top-0 z-40 transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-4">
           <Link to="/" className="flex items-center gap-3 shrink-0">
@@ -73,6 +74,7 @@ export default function Navbar() {
           </nav>
 
           <div className="hidden lg:flex items-center gap-3 shrink-0">
+            <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-3">
                 {user.role === 'student' ? (
@@ -115,14 +117,17 @@ export default function Navbar() {
             )}
           </div>
 
-          <button
-            onClick={() => setOpen((v) => !v)}
-            className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-stone-100"
-            aria-label="Toggle navigation menu"
-            aria-expanded={open}
-          >
-            {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle showAutoReset={false} />
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="p-2 rounded-lg text-slate-700 hover:bg-stone-100"
+              aria-label="Toggle navigation menu"
+              aria-expanded={open}
+            >
+              {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -141,6 +146,10 @@ export default function Navbar() {
           {(user?.role === 'super_admin' || user?.role === 'college_admin') && (
             <NavLink to="/admin" className={mobileLinkClass} onClick={() => setOpen(false)}>Admin Dashboard</NavLink>
           )}
+          <div className="pt-2.5 mt-2 border-t border-stone-200 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500">Appearance</span>
+            <ThemeToggle />
+          </div>
           <div className="pt-2.5 mt-2 border-t border-stone-200 flex items-center justify-between">
             {user ? (
               <>
