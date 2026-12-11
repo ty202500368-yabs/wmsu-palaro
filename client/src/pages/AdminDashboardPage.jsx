@@ -611,46 +611,78 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form onSubmit={handleCreateSport} className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 h-fit">
             <h2 className="font-bold text-slate-900 flex items-center gap-2"><Plus className="w-4 h-4" /> Add Sport</h2>
-            <input
-              required
-              placeholder="Sport Name (e.g. Sepak Takraw)"
-              value={newSport.name}
-              onChange={(e) => setNewSport({ ...newSport, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-            />
-            <input
-              required
-              placeholder="Category (e.g. Ball Games)"
-              value={newSport.category}
-              onChange={(e) => setNewSport({ ...newSport, category: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
-            />
-            <select
-              value={newSport.format}
-              onChange={(e) => setNewSport({ ...newSport, format: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
-            >
-              <option value="single_elimination">Single Elimination</option>
-              <option value="group_stage">4-Group Stage + Bracket</option>
-              <option value="round_robin">Round Robin</option>
-            </select>
+            <div>
+              <label htmlFor="new-sport-name" className="block text-xs font-medium text-slate-600 mb-1">
+                Sport Name
+              </label>
+              <input
+                id="new-sport-name"
+                required
+                placeholder="e.g. Sepak Takraw"
+                value={newSport.name}
+                onChange={(e) => setNewSport({ ...newSport, name: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-sport-category" className="block text-xs font-medium text-slate-600 mb-1">
+                Sport Category
+              </label>
+              <input
+                id="new-sport-category"
+                required
+                placeholder="e.g. Ball Games, Racket Sports, Board Games"
+                value={newSport.category}
+                onChange={(e) => setNewSport({ ...newSport, category: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-sport-format" className="block text-xs font-medium text-slate-600 mb-1">
+                Tournament Format
+              </label>
+              <select
+                id="new-sport-format"
+                value={newSport.format}
+                onChange={(e) => setNewSport({ ...newSport, format: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
+              >
+                <option value="single_elimination">Single Elimination</option>
+                <option value="group_stage">4-Group Stage + Bracket</option>
+                <option value="round_robin">Round Robin</option>
+              </select>
+            </div>
             <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                min={1}
-                value={newSport.min_players}
-                onChange={(e) => setNewSport({ ...newSport, min_players: e.target.value })}
-                placeholder="Min"
-                className="px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
-              <input
-                type="number"
-                min={1}
-                value={newSport.max_players}
-                onChange={(e) => setNewSport({ ...newSport, max_players: e.target.value })}
-                placeholder="Max"
-                className="px-3 py-2 text-sm rounded-lg border border-slate-300"
-              />
+              <div>
+                <label htmlFor="new-sport-min" className="block text-xs font-medium text-slate-600 mb-1">
+                  Min Players (per team)
+                </label>
+                <input
+                  id="new-sport-min"
+                  type="number"
+                  min={1}
+                  required
+                  value={newSport.min_players}
+                  onChange={(e) => setNewSport({ ...newSport, min_players: e.target.value })}
+                  placeholder="Min"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+                />
+              </div>
+              <div>
+                <label htmlFor="new-sport-max" className="block text-xs font-medium text-slate-600 mb-1">
+                  Max Players (per team)
+                </label>
+                <input
+                  id="new-sport-max"
+                  type="number"
+                  min={1}
+                  required
+                  value={newSport.max_players}
+                  onChange={(e) => setNewSport({ ...newSport, max_players: e.target.value })}
+                  placeholder="Max"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+                />
+              </div>
             </div>
             <button type="submit" className="w-full py-2 rounded-lg bg-crimson-800 text-white text-sm font-semibold hover:bg-crimson-700">
               Create Sport
