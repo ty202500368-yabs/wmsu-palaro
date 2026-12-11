@@ -632,7 +632,6 @@ export default function AdminDashboardPage() {
             >
               <option value="single_elimination">Single Elimination</option>
               <option value="group_stage">4-Group Stage + Bracket</option>
-              <option value="double_elimination">Double Elimination</option>
               <option value="round_robin">Round Robin</option>
             </select>
             <div className="grid grid-cols-2 gap-2">
@@ -1290,7 +1289,6 @@ export default function AdminDashboardPage() {
                 >
                   <option value="single_elimination">Single Elimination</option>
                   <option value="group_stage">4-Group Stage + Bracket</option>
-                  <option value="double_elimination">Double Elimination</option>
                   <option value="round_robin">Round Robin</option>
                 </select>
               </div>
